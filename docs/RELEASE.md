@@ -13,6 +13,10 @@ Review [SECURITY](../SECURITY.md), [comparison scope](COMPARISON.md) and open is
 
 For an authorized maintainer: verify the final main commit, update the version and changelog to the approved stable version, rerun all checks, create a version tag and GitHub Release, and attach the verified artifacts. Publish to PyPI only after project ownership/name availability, trusted publishing and account configuration are confirmed. Never commit credentials. Preserve real development history.
 
-## Automated v1.0.1 release
+## Automated GitHub release
 
-The Release workflow runs on a version-file change on main (or a maintainer's manual dispatch on main). It reuses all five verification workflows for the exact event commit. Only the final publish job has repository write permission. It downloads the verified distributions, adds SHA-256 checksums and publishes a GitHub Release targeting that commit. A failed check prevents publication. If a release or tag already exists, the workflow stops rather than replacing it. PyPI publishing is not enabled.
+The workflow runs on a version-file change on main or a maintainer's manual dispatch on main. It verifies the exact event commit with all five workflows. Read-only release preparation derives the stable version from the source, checks both distribution metadata records and demo verdicts, and produces the six release assets. Only the final job has repository write permission. It verifies checksums before creating a tag or release.
+
+A preexisting tag can be reused only when it points directly to the verified commit and no release exists. An existing release is never overwritten. If a partial draft exists, inspect it in GitHub before any manual recovery; never retarget a release tag. A manual dispatch uses the current selected main commit, not an older commit.
+
+GitHub Releases is the primary distribution channel. PyPI and Marketplace publication are optional and not enabled.
