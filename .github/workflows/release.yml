@@ -1,0 +1,76 @@
+name: Release v1.0.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - acv/__init__.py
+      - pyproject.toml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-v1-0-0
+  cancel-in-progress: false
+jobs:
+  ci:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+  package:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/package.yml
+  container:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/container.yml
+  desktop:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/desktop.yml
+  signature:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/attestation.yml
+  publish:
+    needs: [ci, package, container, desktop, signature]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: acv-distributions
+          path: release-assets
+      - name: Verify expected distribution names and compute checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          test -f dist/ai_change_verifier-1.0.0-py3-none-any.whl
+          test -f dist/ai_change_verifier-1.0.0.tar.gz
+          test -f evaluation.json
+          test -f benchmark.json
+          mv dist/ai_change_verifier-1.0.0-py3-none-any.whl .
+          mv dist/ai_change_verifier-1.0.0.tar.gz .
+          test -f demo-reports/pass.html
+          test -f demo-reports/fail.html
+          test -f demo-reports/unverified.html
+          python3 -m zipfile -c demo-reports.zip demo-reports
+          sha256sum ai_change_verifier-1.0.0-py3-none-any.whl ai_change_verifier-1.0.0.tar.gz evaluation.json benchmark.json demo-reports.zip > SHA256SUMS
+      - name: Publish the verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            echo "Version already published; refusing to overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/v1.0.0" >/dev/null 2>&1; then
+            echo "Version tag already exists; refusing to retarget."
+            exit 1
+          fi
+          # Create a ref at the verified commit; a racing duplicate fails closed.
+          gh api --method POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/v1.0.0 -f sha="$TARGET_SHA" >/dev/null
+          gh release create v1.0.0 --verify-tag --title "AI Change Verifier v1.0.0" --notes "Initial release of baseline-bound change verification, optional runtime evidence, desktop and CLI reporting. All release-gate jobs passed for commit $TARGET_SHA. Includes wheel, source distribution, synthetic evaluation, benchmark, demo reports and checksums. See SECURITY.md for trust boundaries. Not independently security-audited; no verified external adoption is claimed." release-assets/ai_change_verifier-1.0.0-py3-none-any.whl release-assets/ai_change_verifier-1.0.0.tar.gz release-assets/evaluation.json release-assets/benchmark.json release-assets/demo-reports.zip release-assets/SHA256SUMS

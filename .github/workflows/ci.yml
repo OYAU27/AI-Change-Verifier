@@ -1,5 +1,6 @@
 name: CI
 on:
+  workflow_call:
   push:
   pull_request:
 permissions:
@@ -27,3 +28,37 @@ jobs:
       - run: acv --version
       - run: acv schema report
       - run: python examples/benchmark.py --files 100 --iterations 2
+  action-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - id: fixture
+        run: python examples/action_fixture.py
+      - id: pass
+        uses: ./
+        with:
+          repository: ${{ steps.fixture.outputs.repo }}
+          base: ${{ steps.fixture.outputs.base }}
+          head: ${{ steps.fixture.outputs.head }}
+      - id: fail
+        continue-on-error: true
+        uses: ./
+        with:
+          repository: ${{ steps.fixture.outputs.repo }}
+          base: ${{ steps.fixture.outputs.base }}
+          head: ${{ steps.fixture.outputs.base }}
+      - name: Assert actual Action verdicts and report files
+        env:
+          PASS_VERDICT: ${{ steps.pass.outputs.verdict }}
+          PASS_REPORT: ${{ steps.pass.outputs.report }}
+          FAIL_VERDICT: ${{ steps.fail.outputs.verdict }}
+          FAIL_REPORT: ${{ steps.fail.outputs.report }}
+          FAIL_OUTCOME: ${{ steps.fail.outcome }}
+        run: |
+          python -c "import json,os,pathlib; assert os.environ['PASS_VERDICT']=='pass'; assert json.loads(pathlib.Path(os.environ['PASS_REPORT']).read_bytes())['verdict']=='pass'; assert os.environ['FAIL_OUTCOME']=='failure'; assert os.environ['FAIL_VERDICT']=='fail'; assert json.loads(pathlib.Path(os.environ['FAIL_REPORT']).read_bytes())['verdict']=='fail'"

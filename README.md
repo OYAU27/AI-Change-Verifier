@@ -1,59 +1,121 @@
 # AI Change Verifier (ACV)
 
-**Verify Git changes against an approved baseline, not an agent's completion message.**
+[![CI](https://github.com/OYAU27/AI-Change-Verifier/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OYAU27/AI-Change-Verifier/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/OYAU27/AI-Change-Verifier)](https://github.com/OYAU27/AI-Change-Verifier/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
 
-ACV is an independent, offline Python CLI for deterministic change-contract verification of AI-assisted or human-authored commits. No model, API key, or runtime Python dependency is required. An approved contract lives in the baseline commit, so changing the candidate's contract cannot rewrite the rules.
+**Verify changes against an approved Git baseline, not an agent's completion message.**
+
+ACV is an offline, open-source verification tool for AI-assisted and human-authored code changes. It checks committed snapshots against a contract that is controlled by the reviewer rather than the implementing agent. No AI model, API key, or runtime Python dependency is required.
+
+## Try it without risking a repository
+
+After installing, run `acv demo --output-dir acv-demo` and open `acv-demo/fail.html` in your browser. ACV creates an isolated temporary synthetic Git repository, checks three real committed snapshots or evidence states, and exports self-contained reports. It does not change your own Git repository or execute candidate code.
+
+| Demonstration | Expected result |
+| --- | --- |
+| Implementation present, runtime proof missing | **UNVERIFIED** |
+| Independent fixture check produces valid evidence | **PASS** |
+| Candidate changes a protected test | **FAIL** |
+
+The examples are synthetic, not customer results. See [the first-run guide](docs/QUICKSTART.md) for exact commands and how to interpret evidence.
+
+## Why ACV?
+
+- **Baseline-owned rules:** candidate commits cannot silently replace the approved contract.
+- **Explicit outcomes:** pass, fail, or unverified; missing runtime evidence is never a pass.
+- **Reviewable evidence:** commit IDs, contract digest, changed paths, protected-path findings and requirement outcomes.
+- **Portable integrations:** CLI, read-only desktop UI, JSON, SARIF and self-contained HTML reports.
+- **Optional execution evidence:** restricted Linux Docker adapter and detached Ed25519 signatures via OpenSSL 3.
+
+ACV focuses on explicit change contracts. It is not a semantic code reviewer, a general security scanner or a replacement for meaningful tests.
 
 ## Quick start
 
-Requires Python 3.10+ and Git.
+Requires Python 3.10+ and Git. Clone a reviewed revision and install it:
 
-    git clone https://github.com/OYAU27/AI-Change-Verifier.git
-    cd AI-Change-Verifier
-    python -m acv --help
-    python -m unittest discover -s tests -v
-    python examples/demo.py
+```bash
+git clone https://github.com/OYAU27/AI-Change-Verifier.git
+cd AI-Change-Verifier
+python -m pip install .
+acv --help
+acv demo --output-dir acv-demo
+```
 
-Optional: install with `python -m pip install .` (build tools may require network access).
+Alternatively, download a verified wheel from [GitHub Releases](https://github.com/OYAU27/AI-Change-Verifier/releases) when available. PyPI publication is separate and not implied.
 
-Create a starter contract with `python -m acv init --require src/export.py --allow "src/*" --protect "tests/*"` or use the example. Review the generated rules.
+In a target repository, create and review a starter contract before implementation:
 
-In a target repository, review and commit an approved `.acv.json` before starting implementation. Keep its commit SHA outside the implementing agent's control. From a trusted copy of ACV, run:
+```bash
+acv init --require src/export.py --allow "src/*" --protect "tests/*"
+git add .acv.json
+git commit -m "Define approved change contract"
+```
 
-    python -m acv --repo /path/to/target --base BASE_SHA --head HEAD_SHA --output report.json
+Save the approved commit ID outside the implementing agent's control. After implementation, verify the candidate using a trusted ACV installation:
 
-Substitute actual Git commit IDs. Uncommitted edits are not inspected. The output path must not already exist.
+```bash
+acv verify --repo /path/to/target --base BASE_SHA --head HEAD_SHA --output report.json
+```
 
-## Contract
+Replace both placeholders with actual commit IDs. Only committed snapshots are inspected; output files must not already exist.
 
-See [example](examples/contract.json). `allow` limits changed paths; omitted means unrestricted, empty means none. `protect` always wins. Patterns follow Python fnmatchcase against full paths (asterisks may span slashes). Candidate contract changes always fail.
+## Contract example
+
+```json
+{
+  "version": 1,
+  "allow": ["src/*"],
+  "protect": ["tests/*"],
+  "requirements": [
+    {"id": "export-file", "kind": "exists", "path": "src/export.py"},
+    {"id": "export-check", "kind": "runtime", "check": "export-integration-v1"}
+  ]
+}
+```
 
 | Rule | Evidence |
 | --- | --- |
 | exists | Regular Git file blob exists |
 | absent | No Git tree entry at path |
-| contains | Exact UTF-8 literal occurs in regular file; not semantic proof |
-| changed | File mode or object ID differs between snapshots |
-| runtime | Unverified by default; optional caller-pinned external observation |
+| contains | Exact literal occurs in regular file, not semantic proof |
+| changed | Leaf entry differs between snapshots |
+| runtime | Trusted external observation, otherwise unverified |
 
-For a portable, offline visual report use `--format html --output report.html` and open the file locally. For CI, `--format sarif` produces SARIF 2.1.0 findings; see [CI integration](docs/CI.md). Reports include baseline and head commit IDs, contract SHA-256, findings, requirement evidence, and verdict. Exit codes: 0 all configured checks pass, 1 failed check, 2 unverified, 3 input/tool error.
+Patterns follow Python fnmatchcase against full paths; asterisks may span slashes. Protection takes precedence over allowed scope. Candidate contract changes fail.
 
-## Status and trust
+Exit codes: **0** all configured checks pass; **1** failed check; **2** unverified; **3** input or tool error.
 
-Release candidate 1.0.0rc1. Static checks do not prove functionality, detect all test tampering, or certify release readiness. The default verifier does not execute candidate code or verify signed runtime attestations. The optional observer executes a trusted external plan only in a caller-provisioned isolated environment. A trusted external observer may supply a commit-bound observation file and an independently obtained digest; see [runtime evidence](docs/RUNTIME-EVIDENCE.md). Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
+## Interfaces and integrations
 
-External adoption has not yet been verified. Contributions and reproducible bug reports are welcome. MIT license; unaffiliated with OpenAI.
+| Interface | Command or guide |
+| --- | --- |
+| Desktop | `acv desktop` (requires Tk and a graphical display) |
+| Portable visual report | `--format html --output report.html` |
+| GitHub Action | SHA-pinned composite Action; [integration guide](docs/CI.md) |
+| Coding agents | [Codex and other agents](docs/CODEX.md) |
+| CI / SARIF | `--format sarif`; [CI guide](docs/CI.md) |
+| JSON Schemas | `acv schema contract`, `acv schema evidence`, `acv schema report` |
+| Runtime observations | [Observer guide](docs/RUNTIME-EVIDENCE.md) |
+| Restricted Docker checks | [Container guide](docs/CONTAINER.md) |
+| Evidence signatures | [Ed25519 guide](docs/ATTESTATION.md) |
 
-### Versioned schemas
+## Reproducible quality checks
 
-Export Draft 2020-12 schemas with `acv schema contract`, `acv schema evidence`, or `acv schema report`. The installed schemas describe the wire format; the verifier additionally enforces semantic checks (unique IDs, Git identity and trusted digests). See [schema documentation](docs/SCHEMAS.md).
+```bash
+python -m pip install ".[test]"
+python -m unittest discover -s tests -v
+python examples/evaluate.py
+python examples/benchmark.py --files 1000 --iterations 5
+```
 
-## Desktop and restricted execution
+The CI matrix covers Linux, macOS and Windows, with separate Docker, graphical Tk and Ed25519 integration jobs. The package pipeline builds a wheel and source distribution, installs the wheel, runs an end-to-end smoke test from a temporary repository and exports synthetic evaluation results. See [release criteria](docs/RELEASE.md) and [related tools](docs/COMPARISON.md). Benchmark data is synthetic and is not a head-to-head comparison with named competing projects.
 
-Run `acv desktop` for read-only verification and JSON/HTML export (requires Tk and a graphical desktop). For approved runtime checks, `acv observe-container` can execute exact committed regular-file snapshots using a trusted immutable Docker image on a disposable Linux host. See [container observer](docs/CONTAINER.md). Docker is not a complete security boundary against hostile code; use a separately isolated disposable VM.
+## Security and scope
 
-Trusted supervisors may create and verify detached Ed25519 evidence signatures using `acv attest` and OpenSSL 3; see [attestation](docs/ATTESTATION.md). No signature or report replaces independently reviewed test design.
+Use a trusted ACV installation, Git executable, object database and approved baseline. The default verifier does not execute candidate code. Optional observers require a caller-provisioned disposable environment; the Docker adapter shares the host kernel and is not a hardened sandbox. Signatures authenticate evidence bytes against a trusted key, not test quality. Reports are unsigned. No independent security audit or verified external adoption is claimed.
 
-## Reproducible evaluation and release checks
+Read [SECURITY.md](SECURITY.md) before running candidate code. Contributions and reproducible bug reports are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md), [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
 
-Run `python examples/evaluate.py` for synthetic correctness against a deliberately limited file-existence reference, or `python examples/benchmark.py --files 1000 --iterations 5` for timing. The package workflow builds wheel/sdist, installs the wheel, validates schemas and exercises the installed CLI from a separate temporary repository, including real fixture observation, detached signing, tampering and protected-file deletion. See [release criteria](docs/RELEASE.md). These tests are not a benchmark of competing products.
+MIT licensed. Independent project, not affiliated with OpenAI.

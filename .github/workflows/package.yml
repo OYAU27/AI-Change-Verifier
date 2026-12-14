@@ -1,5 +1,6 @@
 name: Package
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -22,6 +23,7 @@ jobs:
       - run: python -m pip install --force-reinstall --no-deps dist/*.whl
       - run: cd /tmp && acv --version
       - run: python examples/release_smoke.py
+      - run: acv demo --output-dir demo-reports
       - run: python examples/evaluate.py > evaluation.json
       - run: python examples/benchmark.py --files 1000 --iterations 5 > benchmark.json
       - uses: actions/upload-artifact@v4
@@ -31,4 +33,5 @@ jobs:
             dist/
             evaluation.json
             benchmark.json
+            demo-reports/
           if-no-files-found: error

@@ -15,6 +15,9 @@ from .schema_cli import main as schema_main
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "demo":
+        from .demo import main as demo_main
+        return demo_main(argv[1:])
     if argv and argv[0] == "init":
         return initialize(argv[1:])
     if argv and argv[0] == "observe":
@@ -38,7 +41,7 @@ def main(argv=None):
             return 3
     if argv and argv[0] == "verify":
         argv = argv[1:]
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Commands: verify, init, schema, desktop, observe, observe-container, attest. Use acv COMMAND --help for details.")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Commands: demo, verify, init, schema, desktop, observe, observe-container, attest. Use acv COMMAND --help for details.")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--repo", default=".")
     parser.add_argument("--base", required=True, help="approved baseline commit")

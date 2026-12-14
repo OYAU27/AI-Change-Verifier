@@ -1,0 +1,47 @@
+# Copy into a reviewer-controlled workflow and replace the ACV SHA placeholder.
+# Run only from a protected, trusted workflow branch. Do not execute target code.
+name: Independent change gate
+on:
+  workflow_dispatch:
+    inputs:
+      approved_base:
+        description: Independently approved full baseline SHA
+        required: true
+        type: string
+      candidate:
+        description: Full candidate commit SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate immutable identities
+        shell: bash
+        env:
+          BASE_SHA: ${{ inputs.approved_base }}
+          HEAD_SHA: ${{ inputs.candidate }}
+        run: |
+          python -c "import os,re; assert all(re.fullmatch(r'[0-9a-f]{40}',os.environ[k]) for k in ('BASE_SHA','HEAD_SHA'))"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate }}
+          path: target
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - id: acv
+        uses: OYAU27/AI-Change-Verifier@REPLACE_WITH_REVIEWED_FULL_COMMIT_SHA
+        with:
+          repository: target
+          base: ${{ inputs.approved_base }}
+          head: ${{ inputs.candidate }}
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.acv.outputs.report != ''
+        with:
+          name: acv-report
+          path: ${{ steps.acv.outputs.report }}

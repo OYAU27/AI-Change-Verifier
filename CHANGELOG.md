@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+- Installed CLI demonstration with actual Git and runtime fixture evidence, three verdict reports, and a reviewer-controlled workflow template.
+
+## 1.0.0
+- Reusable read-only composite GitHub Action with actual pass/fail smoke tests and coding-agent workflow guidance.
+- First supported release line: baseline-bound Git verification, structured reports, optional runtime evidence collection and detached signatures.
+- Native Tk desktop verification, restricted Linux container adapter and packaged versioned schemas.
+- Automated release gate requires all platform, container, desktop, signature and installed-package checks to pass.
+- Known limits: no independent security audit, native Windows/macOS GUI acceptance or verified external adoption.
+
 ## 1.0.0rc1 (release candidate)
 - Installed-package end-to-end regression and reproducible reference evaluation.
 - Strict evidence identities and portable paths, OpenSSL 3 detection, and byte-correct SARIF paths.
