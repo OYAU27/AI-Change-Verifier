@@ -19,8 +19,14 @@
 - Offline HTML report with escaped evidence and no active scripts.
 - Reproducible synthetic benchmark and wheel build checks.
 
+## v0.5 — schemas and bounded reads
+- Draft 2020-12 schemas and batch Git content access.
+
+## v0.6 — desktop and restricted containers
+- Read-only desktop client with portable reports.
+- Linux Docker observer with immutable images, resource limits and snapshot export.
+
 ## Future work (not implemented)
-- Versioned report and contract JSON schemas.
 - Hardened independently isolated runtime supervisor and authenticated evidence provenance.
 - Trusted reusable CI integration and signed attestations.
 - Public reproducible benchmark against existing approaches with documented false positives and negatives.

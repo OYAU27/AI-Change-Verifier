@@ -21,6 +21,16 @@ def main(argv=None):
         return observe_main(argv[1:])
     if argv and argv[0] == "schema":
         return schema_main(argv[1:])
+    if argv and argv[0] == "observe-container":
+        from .container_observer import main as container_main
+        return container_main(argv[1:])
+    if argv == ["desktop"]:
+        try:
+            from .desktop import main as desktop_main
+            return desktop_main()
+        except (ImportError, RuntimeError, OSError) as exc:
+            print(f"acv desktop: {exc}", file=sys.stderr)
+            return 3
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--repo", default=".")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 (development candidate)
+- Restricted Linux Docker observer with bounded output and exact Git snapshot export.
+- Read-only desktop client with background verification and JSON/HTML export.
+
 ## 0.5.0 (development candidate)
 - Packaged Draft 2020-12 schemas and schema export CLI.
 - Batch Git object reads with cumulative content limits.
