@@ -52,7 +52,7 @@ jobs:
           set -euo pipefail
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
             --user 65534:65534 --memory 1024m --pids-limit 128 --cpus 2 \
-            --tmpfs /tmp:rw,nosuid,nodev,size=512m --workdir /tmp \
+            --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m --workdir /tmp \
             -e "ACV_COMMIT=$ACV_COMMIT" acv-maru-experiment python3 /acv-src/compare_marucheck.py > maru-comparison.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
