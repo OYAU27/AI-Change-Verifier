@@ -6,9 +6,14 @@ import sys
 from . import __version__
 from .git import VerificationError
 from .verifier import verify
+from .initialize import initialize
+from .reporting import sarif
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "init":
+        return initialize(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--repo", default=".")
@@ -18,11 +23,13 @@ def main(argv=None):
     parser.add_argument("--output", help="new JSON report file; never overwritten")
     parser.add_argument("--evidence", help="external runtime observation JSON")
     parser.add_argument("--evidence-sha256", help="independently trusted SHA-256 of observations")
+    parser.add_argument("--format", choices=("json", "sarif"), default="json")
     args = parser.parse_args(argv)
     try:
         report = verify(args.repo, args.base, args.head, args.contract,
                         evidence_path=args.evidence, evidence_sha256=args.evidence_sha256)
-        result = json.dumps(report, indent=2, ensure_ascii=True, sort_keys=True) + "\n"
+        document = sarif(report) if args.format == "sarif" else report
+        result = json.dumps(document, indent=2, ensure_ascii=True, sort_keys=True) + "\n"
         if args.output:
             with open(args.output, "x", encoding="utf-8") as stream:
                 stream.write(result)

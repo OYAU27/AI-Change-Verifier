@@ -1,0 +1,47 @@
+"""Machine-readable reports for local use and code-scanning systems."""
+from urllib.parse import quote
+
+RULES = {
+    "protected-change": "Protected path changed",
+    "outside-scope": "Change outside approved scope",
+    "requirement-failed": "Approved requirement failed",
+    "requirement-unverified": "Approved requirement lacks evidence",
+}
+
+
+def sarif(report):
+    results = []
+
+    def add(rule, message, path=None, level="error"):
+        result = {"ruleId": rule, "level": level, "message": {"text": message}}
+        if path is not None:
+            uri = quote(path, safe="/", encoding="utf-8", errors="surrogatepass")
+            result["locations"] = [{"physicalLocation": {"artifactLocation": {
+                "uri": uri, "uriBaseId": "%SRCROOT%"
+            }}}]
+        results.append(result)
+
+    for finding in report["findings"]:
+        add(finding["code"], RULES[finding["code"]], finding["path"])
+    for item in report["requirements"]:
+        if item["status"] == "pass":
+            continue
+        evidence = item["evidence"]
+        path = evidence.get("path") if isinstance(evidence, dict) else None
+        unverified = item["status"] == "unverified"
+        rule = "requirement-unverified" if unverified else "requirement-failed"
+        add(rule, f'{RULES[rule]}: {item["id"]}', path,
+            level="warning" if unverified else "error")
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {"name": "AI Change Verifier",
+                               "informationUri": "https://github.com/OYAU27/AI-Change-Verifier",
+                               "rules": [{"id": key, "shortDescription": {"text": description}}
+                                         for key, description in RULES.items()]}},
+            "properties": {"verdict": report["verdict"], "base": report["base"],
+                           "head": report["head"], "contract_sha256": report["contract_sha256"]},
+            "results": results,
+        }]
+    }
