@@ -1,0 +1,13 @@
+# Quality gates
+
+Deterministic adversarial mutation tests exercise malformed contract/evidence data, and a seeded Git differential test compares ACV leaf changes with Git's own no-rename name-only diff for ordinary file mutations. Empty Git trees are covered separately because ordinary Git diff does not enumerate them.
+
+The quality workflow runs Ruff, a focused mypy check for the typed API boundary, coverage with a minimum threshold, adversarial regression tests and a pinned CPython source-tree benchmark. The benchmark fetches Git objects only, adds synthetic baseline/candidate objects, and never runs CPython source. It measures one scenario on one runner, not all repositories.
+
+The release workflow verifies the complete matrix and quality gate before publication. Third-party Actions are pinned to resolved full commit IDs. Artifact provenance is generated for the actual distribution files before publishing. Verify using the GitHub CLI:
+
+    gh attestation verify ai_change_verifier-1.0.2-py3-none-any.whl --repo OYAU27/AI-Change-Verifier
+
+Provenance links artifacts to a workflow; it is not a security audit, reproducible-build claim or SLSA certification.
+
+External usability and named competitor experiments remain distinct from engineering gates. See USABILITY-REVIEW.md and COMPARISON.md.

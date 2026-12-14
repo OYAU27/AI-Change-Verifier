@@ -15,3 +15,7 @@ Run `python examples/benchmark.py --files 1000 --iterations 5` for ACV's synthet
 ## Reference evaluation
 
 `python examples/evaluate.py` exercises nine synthetic static contract scenarios on real Git commits and compares ACV against a minimal file-existence reference. It reports both expected and observed decisions and per-scenario latency. The reference is deliberately weaker; it is not a named competing project. The package workflow also runs a 1,000-file synthetic latency benchmark. A fair cross-tool performance experiment remains unperformed because the tools have different inputs and verification semantics.
+
+## Planned common-task experiment
+
+For each named tool, pin its source revision, document its required input and run only in a disposable no-secret environment. Cases: missing required artifact, protected test mutation, out-of-scope edit, missing runtime proof, and replayed observation. Mark unsupported input types as N/A rather than failure. Record TP/FP/TN/FN only for tasks with equivalent semantics and report setup time separately from execution time. Do not infer competitor performance from the synthetic reference. No competitor runs are claimed.

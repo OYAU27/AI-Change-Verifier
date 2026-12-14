@@ -119,3 +119,7 @@ Use a trusted ACV installation, Git executable, object database and approved bas
 Read [SECURITY.md](SECURITY.md) before running candidate code. Contributions and reproducible bug reports are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md), [changelog](CHANGELOG.md) and [roadmap](docs/ROADMAP.md).
 
 MIT licensed. Independent project, not affiliated with OpenAI.
+
+## Quality and maintenance
+
+See [quality gates](docs/QUALITY.md), [compatibility and maintenance](docs/MAINTENANCE.md), and [external usability evaluation protocol](docs/USABILITY-REVIEW.md). The typed Python API is available as `acv.typed_api.verify_report`. External user evaluation and named competitor measurements are not yet completed.

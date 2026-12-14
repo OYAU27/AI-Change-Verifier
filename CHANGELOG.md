@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+- Seeded malformed-input fuzzing and Git differential verification.
+- Focused static analysis, typed API, coverage threshold and real-source benchmark workflow.
+- Immutable Action pins, automated update proposals and GitHub artifact provenance.
+- Compatibility policy and external usability evaluation protocol.
+
 ## 1.0.1
 - Bound Git tree enumeration bytes and entries; reject malformed or duplicate paths.
 - Detect committed empty-tree changes and reject unsupported empty-tree container exports.
