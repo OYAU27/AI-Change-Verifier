@@ -4,6 +4,10 @@ from pathlib import PurePosixPath
 
 from .git import VerificationError
 
+MAX_PATTERNS = 256
+MAX_PATTERN_LENGTH = 512
+MAX_REQUIREMENTS = 1000
+
 
 def validate_path(value):
     if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
@@ -42,11 +46,13 @@ def load(raw):
         raise VerificationError("unknown contract fields")
     for key in ("allow", "protect"):
         values = contract.get(key, [])
-        if not isinstance(values, list) or not all(isinstance(v, str) and v for v in values):
-            raise VerificationError(f"{key} must contain non-empty strings")
+        if (not isinstance(values, list) or len(values) > MAX_PATTERNS
+                or not all(isinstance(v, str) and 0 < len(v) <= MAX_PATTERN_LENGTH for v in values)):
+            raise VerificationError(f"{key} must contain at most {MAX_PATTERNS} non-empty patterns "
+                                    f"of at most {MAX_PATTERN_LENGTH} characters")
     rules = contract.get("requirements")
-    if not isinstance(rules, list) or not rules:
-        raise VerificationError("requirements must be a non-empty array")
+    if not isinstance(rules, list) or not 1 <= len(rules) <= MAX_REQUIREMENTS:
+        raise VerificationError(f"requirements must contain 1–{MAX_REQUIREMENTS} entries")
     seen = set()
     for rule in rules:
         if not isinstance(rule, dict) or not isinstance(rule.get("id"), str) or not rule["id"] or rule["id"] in seen:

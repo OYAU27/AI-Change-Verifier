@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+- Bound Git tree enumeration bytes and entries; reject malformed or duplicate paths.
+- Detect committed empty-tree changes and reject unsupported empty-tree container exports.
+- Bound contract complexity and align schema limits.
+- Reject container entrypoints under candidate and mutable/system mounts; restrict temporary private-key permissions.
+- Preserve v1.0.0 release and add targeted regression fixtures.
+
 ## Unreleased
 - Installed CLI demonstration with actual Git and runtime fixture evidence, three verdict reports, and a reviewer-controlled workflow template.
 
