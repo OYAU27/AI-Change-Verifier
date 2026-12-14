@@ -1,0 +1,48 @@
+name: Common-task comparison
+on:
+  pull_request:
+    paths:
+      - examples/compare_claim_check.py
+      - .github/workflows/comparison.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Fetch reviewed peer revision without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          peer="$RUNNER_TEMP/claim-check"
+          git init --template= "$peer"
+          git -C "$peer" fetch --depth=1 --no-tags https://github.com/MuhammadMoeezKhan/claim-check.git 668e03badc151cf83efcc83f55c2d7673c477c96
+          git -C "$peer" -c core.hooksPath=/dev/null checkout --detach FETCH_HEAD
+          test "$(git -C "$peer" rev-parse HEAD)" = 668e03badc151cf83efcc83f55c2d7673c477c96
+      - name: Run isolated offline comparison
+        shell: bash
+        env:
+          ACV_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker pull python:3.13
+          image="$(docker image inspect --format '{{.Id}}' python:3.13)"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user 65534:65534 --memory 512m --pids-limit 64 --cpus 1 \
+            --tmpfs /tmp:rw,nosuid,nodev,size=128m --workdir /tmp \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/acv,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/claim-check,dst=/peer,readonly" \
+            -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/acv:/peer/src \
+            -e "ACV_COMMIT=$ACV_COMMIT" -e "BENCH_IMAGE_ID=$image" \
+            "$image" python /acv/examples/compare_claim_check.py > comparison.json
+          python -m json.tool comparison.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: common-task-comparison
+          path: comparison.json
+          if-no-files-found: error
