@@ -14,9 +14,14 @@
 - SARIF reporting and documented CI trust boundaries.
 - Packaging smoke tests in CI.
 
+## v0.4 — observer and portable report
+- Explicit opt-in observer for trusted plans in caller-isolated environments.
+- Offline HTML report with escaped evidence and no active scripts.
+- Reproducible synthetic benchmark and wheel build checks.
+
 ## Future work (not implemented)
 - Versioned report and contract JSON schemas.
-- Independently collected runtime evidence tied to immutable commit and test identities.
+- Hardened independently isolated runtime supervisor and authenticated evidence provenance.
 - Trusted reusable CI integration and signed attestations.
 - Public reproducible benchmark against existing approaches with documented false positives and negatives.
 - External user feedback and accessibility improvements.
