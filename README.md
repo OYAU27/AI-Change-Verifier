@@ -1,5 +1,43 @@
 # AI Change Verifier (ACV)
 
-Verify Git changes against a trusted baseline, not an agent's completion message.
+**Verify Git changes against an approved baseline, not an agent's completion message.**
 
-An experimental offline Python tool for deterministic change-contract verification. The project is under initial development and has no verified external adoption yet.
+ACV is an independent, offline Python CLI for deterministic change-contract verification of AI-assisted or human-authored commits. No model, API key, or runtime Python dependency is required. An approved contract lives in the baseline commit, so changing the candidate's contract cannot rewrite the rules.
+
+## Quick start
+
+Requires Python 3.10+ and Git.
+
+    git clone https://github.com/OYAU27/AI-Change-Verifier.git
+    cd AI-Change-Verifier
+    python -m acv --help
+    python -m unittest discover -s tests -v
+    python examples/demo.py
+
+Optional: install with `python -m pip install .` (build tools may require network access).
+
+In a target repository, review and commit an approved `.acv.json` before starting implementation. Keep its commit SHA outside the implementing agent's control. From a trusted copy of ACV, run:
+
+    python -m acv --repo /path/to/target --base BASE_SHA --head HEAD_SHA --output report.json
+
+Substitute actual Git commit IDs. Uncommitted edits are not inspected. The output path must not already exist.
+
+## Contract
+
+See [example](examples/contract.json). `allow` limits changed paths; omitted means unrestricted, empty means none. `protect` always wins. Patterns follow Python fnmatchcase against full paths (asterisks may span slashes). Candidate contract changes always fail.
+
+| Rule | Evidence |
+| --- | --- |
+| exists | Regular Git file blob exists |
+| absent | No Git tree entry at path |
+| contains | Exact UTF-8 literal occurs in regular file; not semantic proof |
+| changed | File mode or object ID differs between snapshots |
+| runtime | Unverified, never guessed |
+
+Reports include baseline and head commit IDs, contract SHA-256, findings, requirement evidence, and verdict. Exit codes: 0 static pass, 1 failed check, 2 unverified, 3 input/tool error.
+
+## Status and trust
+
+Experimental v0.1.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. ACV does not execute candidate code or verify signed runtime attestations. Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
+
+External adoption has not yet been verified. Contributions and reproducible bug reports are welcome. MIT license; unaffiliated with OpenAI.

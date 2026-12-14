@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "allow": ["src/*", "tests/*"],
+  "protect": ["tests/regression/*"],
+  "requirements": [
+    {"id": "export-file", "kind": "exists", "path": "src/export.py"},
+    {"id": "export-symbol", "kind": "contains", "path": "src/export.py", "text": "def export("},
+    {"id": "export-behavior", "kind": "runtime", "description": "Verify actual exported data"}
+  ]
+}

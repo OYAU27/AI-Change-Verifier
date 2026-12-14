@@ -1,0 +1,76 @@
+"""Deterministic evaluation against an approved baseline."""
+import fnmatch
+import hashlib
+
+from .contract import load, validate_path
+from .git import Repository, VerificationError
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def matches(name, patterns):
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
+
+
+def leaf_changes(before, after):
+    # Tree IDs change whenever children change. Report leaf paths only.
+    old = {p: e for p, e in before.items() if e.kind != "tree"}
+    new = {p: e for p, e in after.items() if e.kind != "tree"}
+    return sorted(p for p in old.keys() | new.keys() if old.get(p) != new.get(p))
+
+
+def verify(root, base_ref, head_ref, contract_path=".acv.json"):
+    repo = Repository(root)
+    validate_path(contract_path)
+    base, head = repo.resolve(base_ref), repo.resolve(head_ref)
+    repo.ensure_ancestor(base, head)
+    before, after = repo.tree(base), repo.tree(head)
+    raw = repo.read(before.get(contract_path))
+    if raw is None:
+        raise VerificationError("baseline contract missing or not a regular file")
+    contract = load(raw)
+    changed = leaf_changes(before, after)
+    changed_set = set(changed)
+    findings = []
+    for name in changed:
+        if name == contract_path or matches(name, contract.get("protect", [])):
+            findings.append({"code": "protected-change", "path": name})
+        if "allow" in contract and not matches(name, contract["allow"]):
+            findings.append({"code": "outside-scope", "path": name})
+    outcomes = []
+    for rule in contract["requirements"]:
+        kind = rule["kind"]
+        result = {"id": rule["id"], "kind": kind}
+        if kind == "runtime":
+            result.update(status="unverified", evidence="Trusted runtime collector not implemented.")
+        else:
+            name = rule["path"]
+            entry = after.get(name)
+            evidence = {"path": name, "head": head}
+            if entry:
+                evidence.update(mode=entry.mode, object_id=entry.oid)
+            if kind == "exists":
+                ok = entry is not None and entry.regular
+            elif kind == "absent":
+                ok = entry is None
+            elif kind == "changed":
+                ok = name in changed_set
+            else:
+                data = repo.read(entry)
+                ok = data is not None and rule["text"].encode("utf-8") in data
+                if data is not None:
+                    evidence["sha256"] = digest(data)
+            result.update(status="pass" if ok else "fail", evidence=evidence)
+        outcomes.append(result)
+    statuses = {r["status"] for r in outcomes}
+    verdict = "fail" if findings or "fail" in statuses else (
+        "unverified" if "unverified" in statuses else "pass"
+    )
+    return {"schema_version": 1, "base": base, "head": head,
+            "contract_path": contract_path, "contract_sha256": digest(raw),
+            "verdict": verdict, "changed_paths": changed, "findings": findings,
+            "requirements": outcomes,
+            "limitations": ["Static checks are not behavioral proof.",
+                            "Reports are unsigned.", "Only committed snapshots are inspected."]}

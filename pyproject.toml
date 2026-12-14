@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-change-verifier"
+version = "0.1.0"
+description = "Offline baseline-bound Git change verification"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+readme = "README.md"
+dependencies = []
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Repository = "https://github.com/OYAU27/AI-Change-Verifier"
+Issues = "https://github.com/OYAU27/AI-Change-Verifier/issues"
+
+[project.scripts]
+acv = "acv.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["acv*"]
