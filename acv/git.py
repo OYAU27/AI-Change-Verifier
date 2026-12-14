@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 
 MAX_BLOB = 2_000_000
+MAX_TOTAL_BLOB = 32_000_000
 
 
 class VerificationError(Exception):
@@ -31,12 +32,13 @@ class Repository:
                         GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1",
                         GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
         self.cache = {}
+        self.cache_bytes = 0
 
-    def run(self, *args, allowed=(0,)):
+    def run(self, *args, allowed=(0,), input_data=None):
         try:
             proc = subprocess.run(
-                ["git", "-C", str(self.root), *args],
-                capture_output=True, timeout=30, env=self.env,
+                ["git", "-C", str(self.root), "-c", "core.fsmonitor=false", *args],
+                capture_output=True, timeout=30, env=self.env, input=input_data,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise VerificationError(str(exc)) from exc
@@ -65,12 +67,48 @@ class Repository:
             entries[name.decode("utf-8", "surrogateescape")] = Entry(mode, kind, oid)
         return entries
 
+    def prefetch(self, entries):
+        """Read unique regular blobs with two Git calls and bounded total bytes."""
+        oids = sorted({e.oid for e in entries if e and e.regular and e.oid not in self.cache})
+        if not oids:
+            return
+        request = ("\n".join(oids) + "\n").encode("ascii")
+        sizes = self.run("cat-file", "--batch-check", input_data=request).stdout.splitlines()
+        if len(sizes) != len(oids):
+            raise VerificationError("unexpected Git batch metadata")
+        total = 0
+        expected = []
+        for oid, line in zip(oids, sizes):
+            fields = line.split()
+            if len(fields) != 3 or fields[:2] != [oid.encode("ascii"), b"blob"]:
+                raise VerificationError("invalid or missing Git blob")
+            size = int(fields[2])
+            if not 0 <= size <= MAX_BLOB:
+                raise VerificationError(f"blob exceeds {MAX_BLOB} bytes")
+            total += size
+            expected.append((oid, size))
+        if self.cache_bytes + total > MAX_TOTAL_BLOB:
+            raise VerificationError("total blob read limit exceeded")
+        raw = self.run("cat-file", "--batch", input_data=request).stdout
+        cursor = 0
+        pending = {}
+        for oid, size in expected:
+            header = f"{oid} blob {size}\n".encode("ascii")
+            if not raw.startswith(header, cursor):
+                raise VerificationError("Git batch header mismatch")
+            start = cursor + len(header)
+            end = start + size
+            if raw[end:end + 1] != b"\n":
+                raise VerificationError("Git batch body truncated")
+            pending[oid] = raw[start:end]
+            cursor = end + 1
+        if cursor != len(raw):
+            raise VerificationError("unexpected trailing Git batch bytes")
+        self.cache.update(pending)
+        self.cache_bytes += total
+
     def read(self, entry):
         if entry is None or not entry.regular:
             return None
-        if entry.oid not in self.cache:
-            size = int(self.run("cat-file", "-s", entry.oid).stdout)
-            if size > MAX_BLOB:
-                raise VerificationError(f"blob exceeds {MAX_BLOB} bytes")
-            self.cache[entry.oid] = self.run("cat-file", "blob", entry.oid).stdout
+        self.prefetch([entry])
         return self.cache[entry.oid]

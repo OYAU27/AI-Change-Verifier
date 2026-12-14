@@ -1,6 +1,7 @@
 """Deterministic evaluation against an approved baseline."""
 import fnmatch
 import hashlib
+import re
 
 from .contract import load, validate_path
 from .git import Repository, VerificationError
@@ -11,8 +12,12 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def compile_patterns(patterns):
+    return tuple(re.compile(fnmatch.translate(pattern)) for pattern in patterns)
+
+
 def matches(name, patterns):
-    return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
+    return any(pattern.match(name) for pattern in patterns)
 
 
 def leaf_changes(before, after):
@@ -40,13 +45,16 @@ def verify(root, base_ref, head_ref, contract_path=".acv.json", *,
         records, evidence_digest = bind_evidence(
             evidence_path, evidence_sha256, base, head, digest(raw), contract["requirements"]
         )
+    repo.prefetch(after.get(rule['path']) for rule in contract['requirements'] if rule['kind'] == 'contains')
+    protected = compile_patterns(contract.get('protect', []))
+    allowed = compile_patterns(contract.get('allow', []))
     changed = leaf_changes(before, after)
     changed_set = set(changed)
     findings = []
     for name in changed:
-        if name == contract_path or matches(name, contract.get("protect", [])):
+        if name == contract_path or matches(name, protected):
             findings.append({"code": "protected-change", "path": name})
-        if "allow" in contract and not matches(name, contract["allow"]):
+        if "allow" in contract and not matches(name, allowed):
             findings.append({"code": "outside-scope", "path": name})
     outcomes = []
     for rule in contract["requirements"]:

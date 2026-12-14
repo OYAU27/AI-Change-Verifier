@@ -40,6 +40,10 @@ For a portable, offline visual report use `--format html --output report.html` a
 
 ## Status and trust
 
-Experimental v0.4.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. The default verifier does not execute candidate code or verify signed runtime attestations. The optional observer executes a trusted external plan only in a caller-provisioned isolated environment. A trusted external observer may supply a commit-bound observation file and an independently obtained digest; see [runtime evidence](docs/RUNTIME-EVIDENCE.md). Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
+Experimental v0.5.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. The default verifier does not execute candidate code or verify signed runtime attestations. The optional observer executes a trusted external plan only in a caller-provisioned isolated environment. A trusted external observer may supply a commit-bound observation file and an independently obtained digest; see [runtime evidence](docs/RUNTIME-EVIDENCE.md). Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
 
 External adoption has not yet been verified. Contributions and reproducible bug reports are welcome. MIT license; unaffiliated with OpenAI.
+
+### Versioned schemas
+
+Export Draft 2020-12 schemas with `acv schema contract`, `acv schema evidence`, or `acv schema report`. The installed schemas describe the wire format; the verifier additionally enforces semantic checks (unique IDs, Git identity and trusted digests). See [schema documentation](docs/SCHEMAS.md).
