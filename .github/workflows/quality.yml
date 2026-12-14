@@ -30,6 +30,15 @@ jobs:
       - run: xvfb-run -a env ACV_GUI_SMOKE=1 coverage run --branch --source=acv -m unittest discover -s tests -v
       - run: coverage report --fail-under=75
       - run: coverage json -o coverage.json
+      - name: Whole-package strict type audit (diagnostic until clean)
+        shell: bash
+        run: |
+          set +e
+          mypy --strict acv action_runner.py > strict-mypy.txt 2>&1
+          status=$?
+          cat strict-mypy.txt
+          printf '\nexit_code=%s\n' "$status" >> strict-mypy.txt
+          if [ "$status" -ne 0 ]; then echo '::warning::Whole-package strict type check is not clean'; fi
       - run: python examples/real_repository_benchmark.py > real-benchmark.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -37,4 +46,5 @@ jobs:
           path: |
             coverage.json
             real-benchmark.json
+            strict-mypy.txt
           if-no-files-found: error

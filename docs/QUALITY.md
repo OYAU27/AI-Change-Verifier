@@ -11,3 +11,7 @@ The release workflow verifies the complete matrix and quality gate before public
 Provenance links artifacts to a workflow; it is not a security audit, reproducible-build claim or SLSA certification.
 
 External usability and named competitor experiments remain distinct from engineering gates. See USABILITY-REVIEW.md and COMPARISON.md.
+
+## Expanded audit
+
+Additional regression coverage targets CLI rejection paths, signatures, malformed plans, container failures and desktop dialogs. A whole-package `mypy --strict acv action_runner.py` diagnostic is exported even when it fails. The existing strict public API check remains a gate. Do not claim a clean whole-package result until the diagnostic exits zero; do not suppress errors to inflate coverage or typing metrics.
