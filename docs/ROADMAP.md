@@ -9,6 +9,11 @@
 - Optional externally pinned runtime observations bound to baseline, head, contract and check identifier.
 - Explicit missing, failing, replayed and malformed observation handling.
 
+## v0.3 — integration
+- Explicit starter contract generation without overwriting files.
+- SARIF reporting and documented CI trust boundaries.
+- Packaging smoke tests in CI.
+
 ## Future work (not implemented)
 - Versioned report and contract JSON schemas.
 - Independently collected runtime evidence tied to immutable commit and test identities.

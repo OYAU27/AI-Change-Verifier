@@ -16,6 +16,8 @@ Requires Python 3.10+ and Git.
 
 Optional: install with `python -m pip install .` (build tools may require network access).
 
+Create a starter contract with `python -m acv init --require src/export.py --allow "src/*" --protect "tests/*"` or use the example. Review the generated rules.
+
 In a target repository, review and commit an approved `.acv.json` before starting implementation. Keep its commit SHA outside the implementing agent's control. From a trusted copy of ACV, run:
 
     python -m acv --repo /path/to/target --base BASE_SHA --head HEAD_SHA --output report.json
@@ -34,10 +36,10 @@ See [example](examples/contract.json). `allow` limits changed paths; omitted mea
 | changed | File mode or object ID differs between snapshots |
 | runtime | Unverified by default; optional caller-pinned external observation |
 
-Reports include baseline and head commit IDs, contract SHA-256, findings, requirement evidence, and verdict. Exit codes: 0 all configured checks pass, 1 failed check, 2 unverified, 3 input/tool error.
+For CI, `--format sarif` produces SARIF 2.1.0 findings; see [CI integration](docs/CI.md). Reports include baseline and head commit IDs, contract SHA-256, findings, requirement evidence, and verdict. Exit codes: 0 all configured checks pass, 1 failed check, 2 unverified, 3 input/tool error.
 
 ## Status and trust
 
-Experimental v0.2.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. ACV does not execute candidate code or verify signed runtime attestations. A trusted external observer may supply a commit-bound observation file and an independently obtained digest; see [runtime evidence](docs/RUNTIME-EVIDENCE.md). Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
+Experimental v0.3.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. ACV does not execute candidate code or verify signed runtime attestations. A trusted external observer may supply a commit-bound observation file and an independently obtained digest; see [runtime evidence](docs/RUNTIME-EVIDENCE.md). Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
 
 External adoption has not yet been verified. Contributions and reproducible bug reports are welcome. MIT license; unaffiliated with OpenAI.
