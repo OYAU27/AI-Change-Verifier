@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -163,6 +164,72 @@ class VerifierTests(unittest.TestCase):
         self.valid()
         head = self.commit()
         self.assertEqual(verify(self.root, self.base, head), verify(self.root, self.base, head))
+
+    def runtime_fixture(self, exit_code=0):
+        self.contract["requirements"].append(
+            {"id": "behavior", "kind": "runtime", "check": "export-integration-v1"})
+        self.baseline()
+        self.valid()
+        head = self.commit()
+        initial = verify(self.root, self.base, head)
+        evidence = {"version": 1, "base": self.base, "head": head,
+                    "contract_sha256": initial["contract_sha256"],
+                    "checks": [{"id": "behavior", "check": "export-integration-v1",
+                                "exit_code": exit_code, "log_sha256": "a" * 64}]}
+        return head, evidence
+
+    def pinned(self, head, evidence, digest=None):
+        path = self.root / "observation.json"
+        raw = json.dumps(evidence).encode("utf-8")
+        path.write_bytes(raw)
+        return verify(self.root, self.base, head, evidence_path=path,
+                      evidence_sha256=digest or hashlib.sha256(raw).hexdigest())
+
+    def test_runtime_observation_pass(self):
+        head, evidence = self.runtime_fixture()
+        self.assertEqual(self.pinned(head, evidence)["verdict"], "pass")
+
+    def test_runtime_observation_failure(self):
+        head, evidence = self.runtime_fixture(1)
+        self.assertEqual(self.pinned(head, evidence)["verdict"], "fail")
+
+    def test_runtime_observation_missing(self):
+        head, evidence = self.runtime_fixture()
+        evidence["checks"] = []
+        self.assertEqual(self.pinned(head, evidence)["verdict"], "unverified")
+
+    def test_runtime_observation_wrong_digest(self):
+        head, evidence = self.runtime_fixture()
+        with self.assertRaises(VerificationError):
+            self.pinned(head, evidence, "0" * 64)
+
+    def test_runtime_observation_replay(self):
+        head, evidence = self.runtime_fixture()
+        evidence["head"] = self.base
+        with self.assertRaises(VerificationError):
+            self.pinned(head, evidence)
+
+    def test_runtime_wrong_check(self):
+        head, evidence = self.runtime_fixture()
+        evidence["checks"][0]["check"] = "different"
+        with self.assertRaises(VerificationError):
+            self.pinned(head, evidence)
+
+    def test_runtime_duplicate_check(self):
+        head, evidence = self.runtime_fixture()
+        evidence["checks"].append(evidence["checks"][0])
+        with self.assertRaises(VerificationError):
+            self.pinned(head, evidence)
+
+    def test_runtime_boolean_exit_code(self):
+        head, evidence = self.runtime_fixture()
+        evidence["checks"][0]["exit_code"] = False
+        with self.assertRaises(VerificationError):
+            self.pinned(head, evidence)
+
+    def test_runtime_digest_without_file(self):
+        with self.assertRaises(VerificationError):
+            verify(self.root, self.base, self.base, evidence_sha256="0" * 64)
 
 
 if __name__ == "__main__":

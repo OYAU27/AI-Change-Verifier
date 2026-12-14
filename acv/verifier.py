@@ -4,6 +4,7 @@ import hashlib
 
 from .contract import load, validate_path
 from .git import Repository, VerificationError
+from .evidence import bind_evidence
 
 
 def digest(data):
@@ -21,7 +22,8 @@ def leaf_changes(before, after):
     return sorted(p for p in old.keys() | new.keys() if old.get(p) != new.get(p))
 
 
-def verify(root, base_ref, head_ref, contract_path=".acv.json"):
+def verify(root, base_ref, head_ref, contract_path=".acv.json", *,
+           evidence_path=None, evidence_sha256=None):
     repo = Repository(root)
     validate_path(contract_path)
     base, head = repo.resolve(base_ref), repo.resolve(head_ref)
@@ -31,6 +33,13 @@ def verify(root, base_ref, head_ref, contract_path=".acv.json"):
     if raw is None:
         raise VerificationError("baseline contract missing or not a regular file")
     contract = load(raw)
+    if (evidence_path is None) != (evidence_sha256 is None):
+        raise VerificationError("evidence path and trusted digest must be supplied together")
+    records, evidence_digest = {}, None
+    if evidence_path is not None:
+        records, evidence_digest = bind_evidence(
+            evidence_path, evidence_sha256, base, head, digest(raw), contract["requirements"]
+        )
     changed = leaf_changes(before, after)
     changed_set = set(changed)
     findings = []
@@ -44,7 +53,13 @@ def verify(root, base_ref, head_ref, contract_path=".acv.json"):
         kind = rule["kind"]
         result = {"id": rule["id"], "kind": kind}
         if kind == "runtime":
-            result.update(status="unverified", evidence="Trusted runtime collector not implemented.")
+            observation = records.get(rule["id"])
+            if observation is None:
+                result.update(status="unverified", evidence="No pinned observation for approved check.")
+            else:
+                result.update(status="pass" if observation["exit_code"] == 0 else "fail",
+                              evidence={**observation, "bundle_sha256": evidence_digest,
+                                        "trust": "caller-pinned external observation"})
         else:
             name = rule["path"]
             entry = after.get(name)
@@ -72,5 +87,7 @@ def verify(root, base_ref, head_ref, contract_path=".acv.json"):
             "contract_path": contract_path, "contract_sha256": digest(raw),
             "verdict": verdict, "changed_paths": changed, "findings": findings,
             "requirements": outcomes,
+            "runtime_evidence_sha256": evidence_digest,
             "limitations": ["Static checks are not behavioral proof.",
+                            "Runtime observations depend on the caller trusted collector and digest.",
                             "Reports are unsigned.", "Only committed snapshots are inspected."]}

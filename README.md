@@ -32,12 +32,12 @@ See [example](examples/contract.json). `allow` limits changed paths; omitted mea
 | absent | No Git tree entry at path |
 | contains | Exact UTF-8 literal occurs in regular file; not semantic proof |
 | changed | File mode or object ID differs between snapshots |
-| runtime | Unverified, never guessed |
+| runtime | Unverified by default; optional caller-pinned external observation |
 
-Reports include baseline and head commit IDs, contract SHA-256, findings, requirement evidence, and verdict. Exit codes: 0 static pass, 1 failed check, 2 unverified, 3 input/tool error.
+Reports include baseline and head commit IDs, contract SHA-256, findings, requirement evidence, and verdict. Exit codes: 0 all configured checks pass, 1 failed check, 2 unverified, 3 input/tool error.
 
 ## Status and trust
 
-Experimental v0.1.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. ACV does not execute candidate code or verify signed runtime attestations. Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
+Experimental v0.2.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. ACV does not execute candidate code or verify signed runtime attestations. A trusted external observer may supply a commit-bound observation file and an independently obtained digest; see [runtime evidence](docs/RUNTIME-EVIDENCE.md). Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
 
 External adoption has not yet been verified. Contributions and reproducible bug reports are welcome. MIT license; unaffiliated with OpenAI.
