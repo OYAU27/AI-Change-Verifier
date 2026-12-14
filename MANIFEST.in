@@ -2,3 +2,4 @@ include LICENSE README.md SECURITY.md CONTRIBUTING.md CHANGELOG.md
 recursive-include docs *.md *.json
 recursive-include examples *.py *.json
 recursive-include tests *.py
+include action.yml action_runner.py
