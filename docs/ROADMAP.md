@@ -26,9 +26,13 @@
 - Read-only desktop client with portable reports.
 - Linux Docker observer with immutable images, resource limits and snapshot export.
 
+## v0.7 — final integration candidate
+- Detached Ed25519 evidence signatures through a trusted OpenSSL installation.
+- Container failure/timeout/log limits and real graphical smoke tests.
+
 ## Future work (not implemented)
-- Hardened independently isolated runtime supervisor and authenticated evidence provenance.
-- Trusted reusable CI integration and signed attestations.
+- VM-level isolation and stronger supervised evidence provenance.
+- Trusted reusable CI integration and signed reports.
 - Public reproducible benchmark against existing approaches with documented false positives and negatives.
 - External user feedback and accessibility improvements.
 

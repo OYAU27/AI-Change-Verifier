@@ -122,7 +122,7 @@ class Docker:
                     stream.write(block)
                     digest.update(block)
                 proc.wait(timeout=max(0.01, deadline - time.monotonic()))
-            return digest.hexdigest()
+            return proc.returncode, digest.hexdigest()
         except subprocess.TimeoutExpired as exc:
             raise VerificationError("container check timed out") from exc
         finally:
@@ -138,10 +138,11 @@ class Docker:
         try:
             self.control(*args)
             created = True
-            log_digest = self.capture(name, output, timeout)
+            attach_code, log_digest = self.capture(name, output, timeout)
             state = json.loads(self.control("inspect", "--format", "{{json .State}}", name))
             code = state.get("ExitCode")
-            if state.get("Status") != "exited" or state.get("Error") or type(code) is not int:
+            if (state.get("Status") != "exited" or state.get("Error")
+                    or type(code) is not int or attach_code != code):
                 raise VerificationError("container did not produce a reliable exit state")
             return code, log_digest
         finally:

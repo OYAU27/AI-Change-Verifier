@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 (development candidate)
+- Detached Ed25519 evidence signatures and wrong-key/tamper tests.
+- Container exit-state validation, cleanup regressions, and real desktop smoke test.
+
 ## 0.6.0 (development candidate)
 - Restricted Linux Docker observer with bounded output and exact Git snapshot export.
 - Read-only desktop client with background verification and JSON/HTML export.
