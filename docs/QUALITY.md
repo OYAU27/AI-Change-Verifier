@@ -15,3 +15,5 @@ External usability and named competitor experiments remain distinct from enginee
 ## Expanded audit
 
 Additional regression coverage targets CLI rejection paths, signatures, malformed plans, container failures and desktop dialogs. A whole-package `mypy --strict acv action_runner.py` diagnostic is exported even when it fails. The existing strict public API check remains a gate. Do not claim a clean whole-package result until the diagnostic exits zero; do not suppress errors to inflate coverage or typing metrics.
+
+The expanded type-check gate covers all implementation modules and the composite Action entry point. Shared TypedDicts describe validated contracts, evidence, execution plans and reports; JSON parsing remains a dynamic input boundary with runtime validation. The release gate requires a clean strict result, not a diagnostic-only report.

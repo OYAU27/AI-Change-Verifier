@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from .git import Repository, VerificationError
+from .models import PathValue, Report
 from .html_report import render
 from .verifier import verify
 
@@ -29,11 +30,11 @@ DESCRIPTIONS = {
 }
 
 
-def encode(document):
+def encode(document: object) -> bytes:
     return (json.dumps(document, indent=2, sort_keys=True, ensure_ascii=True) + "\n").encode("utf-8")
 
 
-def generate():
+def generate() -> tuple[dict[str, Report], bytes, bytes]:
     with tempfile.TemporaryDirectory(prefix="acv-demo-") as directory:
         folder = Path(directory)
         root = folder / "fixture"
@@ -43,11 +44,11 @@ def generate():
         hooks = folder / "empty-hooks"
         hooks.mkdir()
 
-        def git(*args):
+        def git(*args: str) -> str:
             return repo.run("-c", f"core.hooksPath={hooks}", "-c", "commit.gpgsign=false",
                             "-c", "core.autocrlf=false", *args).stdout.decode("utf-8").strip()
 
-        def commit(message):
+        def commit(message: str) -> str:
             git("add", "-A")
             git("commit", "-qm", message)
             return git("rev-parse", "HEAD")
@@ -93,7 +94,7 @@ def generate():
         return reports, raw, log
 
 
-def export(directory, reports, observation, log):
+def export(directory: PathValue, reports: dict[str, Report], observation: bytes, log: bytes) -> None:
     output = Path(directory)
     output.mkdir(parents=False, exist_ok=False)
     for name, report in reports.items():
@@ -111,7 +112,7 @@ def export(directory, reports, observation, log):
     )
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="acv demo", description=__doc__)
     parser.add_argument("--output-dir", help="new directory for offline HTML, JSON and fixture evidence")
     args = parser.parse_args(argv)

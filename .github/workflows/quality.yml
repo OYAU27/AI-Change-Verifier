@@ -19,7 +19,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install ruff==0.11.13 mypy==1.16.1 coverage==7.9.1 'jsonschema>=4.18,<5'
       - run: ruff check acv action_runner.py --select E9,F63,F7,F82
-      - run: mypy --strict --follow-imports=silent acv/typed_api.py
+      - run: mypy --strict acv action_runner.py
       - name: Prepare real container and graphical coverage
         run: |
           sudo apt-get update
