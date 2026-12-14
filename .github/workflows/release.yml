@@ -50,7 +50,11 @@ jobs:
           test -f benchmark.json
           mv dist/ai_change_verifier-1.0.0-py3-none-any.whl .
           mv dist/ai_change_verifier-1.0.0.tar.gz .
-          sha256sum ai_change_verifier-1.0.0-py3-none-any.whl ai_change_verifier-1.0.0.tar.gz evaluation.json benchmark.json > SHA256SUMS
+          test -f demo-reports/pass.html
+          test -f demo-reports/fail.html
+          test -f demo-reports/unverified.html
+          python3 -m zipfile -c demo-reports.zip demo-reports
+          sha256sum ai_change_verifier-1.0.0-py3-none-any.whl ai_change_verifier-1.0.0.tar.gz evaluation.json benchmark.json demo-reports.zip > SHA256SUMS
       - name: Publish the verified release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,4 +73,4 @@ jobs:
           fi
           # Create a ref at the verified commit; a racing duplicate fails closed.
           gh api --method POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/v1.0.0 -f sha="$TARGET_SHA" >/dev/null
-          gh release create v1.0.0 --verify-tag --title "AI Change Verifier v1.0.0" --notes "Initial release of baseline-bound change verification, optional runtime evidence, desktop and CLI reporting. All release-gate jobs passed for commit $TARGET_SHA. Includes wheel, source distribution, synthetic evaluation, benchmark and checksums. See SECURITY.md for trust boundaries. Not independently security-audited; no verified external adoption is claimed." release-assets/ai_change_verifier-1.0.0-py3-none-any.whl release-assets/ai_change_verifier-1.0.0.tar.gz release-assets/evaluation.json release-assets/benchmark.json release-assets/SHA256SUMS
+          gh release create v1.0.0 --verify-tag --title "AI Change Verifier v1.0.0" --notes "Initial release of baseline-bound change verification, optional runtime evidence, desktop and CLI reporting. All release-gate jobs passed for commit $TARGET_SHA. Includes wheel, source distribution, synthetic evaluation, benchmark, demo reports and checksums. See SECURITY.md for trust boundaries. Not independently security-audited; no verified external adoption is claimed." release-assets/ai_change_verifier-1.0.0-py3-none-any.whl release-assets/ai_change_verifier-1.0.0.tar.gz release-assets/evaluation.json release-assets/benchmark.json release-assets/demo-reports.zip release-assets/SHA256SUMS
