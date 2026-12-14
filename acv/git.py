@@ -1,4 +1,5 @@
 """Read immutable Git objects; never check out or run candidate files."""
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -6,6 +7,8 @@ import subprocess
 
 MAX_BLOB = 2_000_000
 MAX_TOTAL_BLOB = 32_000_000
+MAX_TREE_BYTES = 16_000_000
+MAX_TREE_ENTRIES = 100_000
 
 
 class VerificationError(Exception):
@@ -56,15 +59,51 @@ class Repository:
         if result.returncode == 1:
             raise VerificationError("base must be an ancestor of head")
 
+    def tree_bytes(self, commit):
+        """Bound the tree stream before allocation; Git is a trusted local executable."""
+        try:
+            with subprocess.Popen(
+                ["git", "-C", str(self.root), "-c", "core.fsmonitor=false",
+                 "ls-tree", "-r", "-t", "-z", "--full-tree", commit],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL, env=self.env,
+            ) as proc:
+                with ThreadPoolExecutor(max_workers=1) as reader:
+                    try:
+                        raw = reader.submit(proc.stdout.read, MAX_TREE_BYTES + 1).result(timeout=30)
+                        if len(raw) > MAX_TREE_BYTES:
+                            raise VerificationError("Git tree exceeds byte limit")
+                        if proc.wait(timeout=5):
+                            raise VerificationError("Git tree enumeration failed")
+                        return raw
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+                        proc.wait()
+        except (OSError, FutureTimeout, subprocess.TimeoutExpired) as exc:
+            raise VerificationError("Git tree enumeration failed or timed out") from exc
+
     def tree(self, commit):
         entries = {}
-        raw = self.run("ls-tree", "-r", "-t", "-z", "--full-tree", commit).stdout
-        for item in raw.split(b"\0"):
-            if not item:
-                continue
-            meta, name = item.split(b"\t", 1)
-            mode, kind, oid = meta.decode("ascii").split()
-            entries[name.decode("utf-8", "surrogateescape")] = Entry(mode, kind, oid)
+        raw = self.tree_bytes(commit)
+        if raw and not raw.endswith(b"\0"):
+            raise VerificationError("truncated Git tree")
+        if raw.count(b"\0") > MAX_TREE_ENTRIES:
+            raise VerificationError("Git tree exceeds entry limit")
+        try:
+            for item in raw.split(b"\0"):
+                if not item:
+                    continue
+                meta, name = item.split(b"\t", 1)
+                mode, kind, oid = meta.decode("ascii").split()
+                path = name.decode("utf-8", "surrogateescape")
+                if not path or path in entries or any(
+                    part in ("", ".", "..") for part in path.split("/")
+                ):
+                    raise VerificationError("ambiguous or malformed Git tree path")
+                entries[path] = Entry(mode, kind, oid)
+        except (UnicodeError, ValueError) as exc:
+            raise VerificationError("malformed Git tree entry") from exc
         return entries
 
     def prefetch(self, entries):

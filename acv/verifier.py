@@ -21,9 +21,14 @@ def matches(name, patterns):
 
 
 def leaf_changes(before, after):
-    # Tree IDs change whenever children change. Report leaf paths only.
-    old = {p: e for p, e in before.items() if e.kind != "tree"}
-    new = {p: e for p, e in after.items() if e.kind != "tree"}
+    # Nonempty directory IDs change with their children. Empty tree objects
+    # are leaves too: omitting them hides legitimate committed tree changes.
+    def leaves(entries):
+        parents = {path.rpartition("/")[0] for path in entries}
+        return {path: entry for path, entry in entries.items()
+                if entry.kind != "tree" or path not in parents}
+
+    old, new = leaves(before), leaves(after)
     return sorted(p for p in old.keys() | new.keys() if old.get(p) != new.get(p))
 
 

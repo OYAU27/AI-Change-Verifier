@@ -7,6 +7,7 @@ import argparse
 import hashlib
 from functools import lru_cache
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -83,7 +84,8 @@ def sign(evidence, private_key, output):
     with tempfile.TemporaryDirectory(prefix="acv-sign-") as directory:
         folder = Path(directory)
         key, data = folder / "key.pem", folder / "evidence.json"
-        key.write_bytes(key_bytes)
+        with os.fdopen(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
+            stream.write(key_bytes)
         data.write_bytes(raw)
         check_key(key, public=False)
         signature = openssl("pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", data)

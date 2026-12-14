@@ -27,8 +27,11 @@ MAX_FILES = 10_000
 
 def materialize(repo, commit, target):
     """Export exact regular Git blobs, without checkout filters or .git."""
-    entries = [(name, entry) for name, entry in repo.tree(commit).items()
-               if entry.kind != "tree"]
+    tree = repo.tree(commit)
+    parents = {name.rpartition("/")[0] for name in tree}
+    if any(entry.kind == "tree" and name not in parents for name, entry in tree.items()):
+        raise VerificationError("snapshot contains unsupported empty Git tree")
+    entries = [(name, entry) for name, entry in tree.items() if entry.kind != "tree"]
     if len(entries) > MAX_FILES:
         raise VerificationError("snapshot file count exceeds limit")
     for name, entry in entries:
@@ -86,8 +89,10 @@ class Docker:
         if "," in str(snapshot):
             raise VerificationError("snapshot path contains unsupported mount delimiter")
         entrypoint = PurePosixPath(argv[0])
-        if not entrypoint.is_absolute() or ".." in entrypoint.parts:
-            raise VerificationError("container entrypoint must be an absolute image path")
+        if (not entrypoint.is_absolute() or ".." in entrypoint.parts
+                or entrypoint.anchor != "/"
+                or entrypoint.parts[1:2] in (("candidate",), ("tmp",), ("proc",), ("sys",), ("dev",))):
+            raise VerificationError("container entrypoint must be an absolute trusted image path outside mutable or candidate mounts")
         return ["create", "--name", name, "--pull", "never",
                 "--network", "none", "--read-only", "--cap-drop", "ALL",
                 "--security-opt", "no-new-privileges=true", "--user", "65534:65534",

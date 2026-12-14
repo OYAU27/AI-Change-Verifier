@@ -83,7 +83,7 @@ Replace both placeholders with actual commit IDs. Only committed snapshots are i
 | changed | Leaf entry differs between snapshots |
 | runtime | Trusted external observation, otherwise unverified |
 
-Patterns follow Python fnmatchcase against full paths; asterisks may span slashes. Protection takes precedence over allowed scope. Candidate contract changes fail.
+Patterns follow Python fnmatchcase against full paths; asterisks may span slashes. Protection takes precedence over allowed scope. Candidate contract changes fail. Empty Git tree objects are treated as leaf changes; ordinary nonempty directories are represented by their children. Resource limits apply (see [security model](SECURITY.md)).
 
 Exit codes: **0** all configured checks pass; **1** failed check; **2** unverified; **3** input or tool error.
 
