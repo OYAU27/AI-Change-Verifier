@@ -5,6 +5,7 @@ Requires a trusted OpenSSL 3 executable; the core verifier remains dependency-fr
 """
 import argparse
 import hashlib
+from functools import lru_cache
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,10 +27,31 @@ def bounded_read(path, limit):
     return raw
 
 
-def openssl(*args):
+@lru_cache(maxsize=1)
+def openssl_executable():
     executable = shutil.which("openssl")
     if not executable:
         raise VerificationError("trusted OpenSSL 3 executable is required")
+    try:
+        version = subprocess.run([executable, "version"], stdin=subprocess.DEVNULL,
+                                 capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise VerificationError("OpenSSL version check failed") from exc
+    if version.returncode or not version.stdout.startswith(b"OpenSSL 3."):
+        raise VerificationError("OpenSSL 3 is required for Ed25519 attestation")
+    return executable
+
+
+def supported():
+    try:
+        openssl_executable()
+        return True
+    except VerificationError:
+        return False
+
+
+def openssl(*args):
+    executable = openssl_executable()
     try:
         result = subprocess.run([executable, *map(str, args)],
                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=15)

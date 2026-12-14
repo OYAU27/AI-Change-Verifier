@@ -1,5 +1,5 @@
 """Machine-readable reports for local use and code-scanning systems."""
-from urllib.parse import quote
+from urllib.parse import quote_from_bytes
 
 RULES = {
     "protected-change": "Protected path changed",
@@ -15,7 +15,7 @@ def sarif(report):
     def add(rule, message, path=None, level="error"):
         result = {"ruleId": rule, "level": level, "message": {"text": message}}
         if path is not None:
-            uri = quote(path, safe="/", encoding="utf-8", errors="surrogatepass")
+            uri = quote_from_bytes(path.encode("utf-8", "surrogateescape"), safe="/")
             result["locations"] = [{"physicalLocation": {"artifactLocation": {
                 "uri": uri, "uriBaseId": "%SRCROOT%"
             }}}]

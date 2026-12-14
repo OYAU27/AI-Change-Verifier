@@ -1,16 +1,15 @@
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
 
-from acv.attestation import sign, verify_signature
+from acv.attestation import sign, verify_signature, supported
 from acv.git import VerificationError
 
 
-@unittest.skipUnless(shutil.which("openssl"), "requires trusted OpenSSL 3")
+@unittest.skipUnless(supported(), "requires trusted OpenSSL 3")
 class AttestationTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

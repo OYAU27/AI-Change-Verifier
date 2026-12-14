@@ -8,6 +8,8 @@ from .git import VerificationError
 def validate_path(value):
     if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
         raise VerificationError("invalid repository-relative path")
+    if any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
+        raise VerificationError("path contains non-portable control or surrogate characters")
     if PurePosixPath(value).is_absolute() or any(
         part in ("", ".", "..") for part in value.split("/")
     ) or ":" in value:

@@ -13,6 +13,7 @@ from .git import VerificationError
 
 MAX_EVIDENCE_BYTES = 2_000_000
 HEX_DIGEST = re.compile(r"[0-9a-f]{64}")
+OBJECT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 
 
 def read_evidence(path, expected_sha256):
@@ -34,6 +35,9 @@ def read_evidence(path, expected_sha256):
         "version", "base", "head", "contract_sha256", "checks"
     } or type(data["version"]) is not int or data["version"] != 1:
         raise VerificationError("invalid runtime evidence envelope")
+    for key, pattern in (("base", OBJECT_ID), ("head", OBJECT_ID), ("contract_sha256", HEX_DIGEST)):
+        if not isinstance(data[key], str) or not pattern.fullmatch(data[key]):
+            raise VerificationError(f"invalid runtime evidence {key}")
     if not isinstance(data["checks"], list):
         raise VerificationError("runtime checks must be an array")
     records = {}
