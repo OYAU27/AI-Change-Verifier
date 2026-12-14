@@ -40,7 +40,7 @@ For a portable, offline visual report use `--format html --output report.html` a
 
 ## Status and trust
 
-Experimental v0.6.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. The default verifier does not execute candidate code or verify signed runtime attestations. The optional observer executes a trusted external plan only in a caller-provisioned isolated environment. A trusted external observer may supply a commit-bound observation file and an independently obtained digest; see [runtime evidence](docs/RUNTIME-EVIDENCE.md). Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
+Experimental v0.7.0. Static checks do not prove functionality, detect all test tampering, or certify release readiness. The default verifier does not execute candidate code or verify signed runtime attestations. The optional observer executes a trusted external plan only in a caller-provisioned isolated environment. A trusted external observer may supply a commit-bound observation file and an independently obtained digest; see [runtime evidence](docs/RUNTIME-EVIDENCE.md). Use an independently trusted verifier, Git installation, repository object store, and baseline SHA. See [SECURITY](SECURITY.md) and [roadmap](docs/ROADMAP.md).
 
 External adoption has not yet been verified. Contributions and reproducible bug reports are welcome. MIT license; unaffiliated with OpenAI.
 
@@ -51,3 +51,5 @@ Export Draft 2020-12 schemas with `acv schema contract`, `acv schema evidence`, 
 ## Desktop and restricted execution
 
 Run `acv desktop` for read-only verification and JSON/HTML export (requires Tk and a graphical desktop). For approved runtime checks, `acv observe-container` can execute exact committed regular-file snapshots using a trusted immutable Docker image on a disposable Linux host. See [container observer](docs/CONTAINER.md). Docker is not a complete security boundary against hostile code; use a separately isolated disposable VM.
+
+Trusted supervisors may create and verify detached Ed25519 evidence signatures using `acv attest` and OpenSSL 3; see [attestation](docs/ATTESTATION.md). No signature or report replaces independently reviewed test design.

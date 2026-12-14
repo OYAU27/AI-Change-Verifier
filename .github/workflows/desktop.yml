@@ -1,0 +1,17 @@
+name: Desktop integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth python3-tk
+      - run: xvfb-run -a env ACV_GUI_SMOKE=1 /usr/bin/python3 -m unittest discover -s tests -p test_container_desktop.py -v

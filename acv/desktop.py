@@ -43,123 +43,153 @@ def export(report, path, kind):
         stream.write(content)
 
 
-def main():
-    import tkinter as tk
-    from tkinter import ttk, filedialog, messagebox
+class DesktopApp:
+    """Native window; expensive repository checks run off the UI thread."""
 
-    root = tk.Tk()
-    root.title("AI Change Verifier")
-    root.geometry("1000x720")
-    root.minsize(760, 580)
-    root.columnconfigure(0, weight=1)
-    root.rowconfigure(0, weight=1)
-    frame = ttk.Frame(root, padding=24)
-    frame.grid(sticky="nsew")
-    frame.columnconfigure(1, weight=1)
-    frame.rowconfigure(9, weight=1)
-    ttk.Label(frame, text="AI Change Verifier", font=("TkDefaultFont", 20, "bold")).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 14))
-    fields = {}
-    controls = []
-    definitions = (("repo", "Repository", ""), ("base", "Approved baseline", ""),
-                   ("head", "Candidate commit", "HEAD"), ("contract", "Contract path", ".acv.json"),
-                   ("evidence", "Evidence JSON (optional)", ""), ("digest", "Trusted SHA-256", ""))
-    for row, (key, label, value) in enumerate(definitions, 1):
-        ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", padx=(0, 12), pady=5)
-        var = fields[key] = tk.StringVar(value=value)
-        entry = ttk.Entry(frame, textvariable=var)
-        entry.grid(row=row, column=1, sticky="ew", pady=5)
-        controls.append(entry)
-        if key in ("repo", "evidence"):
-            def browse(k=key, v=var):
-                selected = filedialog.askdirectory() if k == "repo" else filedialog.askopenfilename(filetypes=[("JSON", "*.json")])
-                if selected:
-                    v.set(selected)
-            button = ttk.Button(frame, text="Browse", command=browse)
-            button.grid(row=row, column=2, padx=(8, 0))
-            controls.append(button)
+    MAX_VISIBLE = 500
 
-    status = tk.StringVar(value="Select a repository and an independently approved baseline.")
-    ttk.Label(frame, textvariable=status, wraplength=850).grid(row=8, column=0, columnspan=3, sticky="w", pady=10)
-    tree_frame = ttk.Frame(frame)
-    tree_frame.grid(row=9, column=0, columnspan=3, sticky="nsew")
-    tree_frame.columnconfigure(0, weight=1)
-    tree_frame.rowconfigure(0, weight=1)
-    table = ttk.Treeview(tree_frame, columns=("type", "status", "detail"), show="headings")
-    for col, label, width in (("type", "Check / finding", 230), ("status", "Status", 100), ("detail", "Evidence / path", 500)):
-        table.heading(col, text=label)
-        table.column(col, width=width, stretch=col != "status")
-    table.grid(sticky="nsew")
-    scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=table.yview)
-    scrollbar.grid(row=0, column=1, sticky="ns")
-    table.configure(yscrollcommand=scrollbar.set)
-    executor = ThreadPoolExecutor(max_workers=1)
-    current = None
-    busy = False
+    def __init__(self, root):
+        import tkinter as tk
+        from tkinter import ttk, filedialog, messagebox
 
-    def set_busy(value):
-        nonlocal busy
-        busy = value
-        for control in controls:
+        self.root = root
+        self.dialog = filedialog
+        self.messagebox = messagebox
+        self.executor = ThreadPoolExecutor(max_workers=1)
+        self.current = None
+        self.busy = False
+        self.fields = {}
+        self.controls = []
+        self.exports = []
+        root.title("AI Change Verifier")
+        root.geometry("1000x720")
+        root.minsize(760, 580)
+        root.columnconfigure(0, weight=1)
+        root.rowconfigure(0, weight=1)
+        frame = ttk.Frame(root, padding=24)
+        frame.grid(sticky="nsew")
+        frame.columnconfigure(1, weight=1)
+        frame.rowconfigure(9, weight=1)
+        ttk.Label(frame, text="AI Change Verifier",
+                  font=("TkDefaultFont", 20, "bold")).grid(
+                      row=0, column=0, columnspan=3, sticky="w", pady=(0, 14))
+        definitions = (("repo", "Repository", ""), ("base", "Approved baseline", ""),
+                       ("head", "Candidate commit", "HEAD"), ("contract", "Contract path", ".acv.json"),
+                       ("evidence", "Evidence JSON (optional)", ""), ("digest", "Trusted SHA-256", ""))
+        for row, (key, label, value) in enumerate(definitions, 1):
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", padx=(0, 12), pady=5)
+            var = self.fields[key] = tk.StringVar(value=value)
+            entry = ttk.Entry(frame, textvariable=var)
+            entry.grid(row=row, column=1, sticky="ew", pady=5)
+            self.controls.append(entry)
+            if key in ("repo", "evidence"):
+                button = ttk.Button(frame, text="Browse", command=lambda k=key: self.browse(k))
+                button.grid(row=row, column=2, padx=(8, 0))
+                self.controls.append(button)
+        self.status = tk.StringVar(value="Select a repository and an independently approved baseline.")
+        ttk.Label(frame, textvariable=self.status, wraplength=850).grid(
+            row=8, column=0, columnspan=3, sticky="w", pady=10)
+        tree_frame = ttk.Frame(frame)
+        tree_frame.grid(row=9, column=0, columnspan=3, sticky="nsew")
+        tree_frame.columnconfigure(0, weight=1)
+        tree_frame.rowconfigure(0, weight=1)
+        self.table = ttk.Treeview(tree_frame, columns=("type", "status", "detail"), show="headings")
+        for col, label, width in (("type", "Check / finding", 230), ("status", "Status", 100),
+                                  ("detail", "Evidence / path", 500)):
+            self.table.heading(col, text=label)
+            self.table.column(col, width=width, stretch=col != "status")
+        self.table.grid(sticky="nsew")
+        scrollbar = ttk.Scrollbar(tree_frame, orient="vertical", command=self.table.yview)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        self.table.configure(yscrollcommand=scrollbar.set)
+        actions = ttk.Frame(frame)
+        actions.grid(row=7, column=0, columnspan=3, sticky="ew", pady=(12, 0))
+        self.run_button = ttk.Button(actions, text="Verify", command=self.start)
+        self.run_button.pack(side="left")
+        self.controls.append(self.run_button)
+        for kind in ("json", "html"):
+            button = ttk.Button(actions, text="Export " + kind.upper(),
+                                command=lambda k=kind: self.save(k), state="disabled")
+            button.pack(side="right", padx=(8, 0))
+            self.exports.append(button)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def browse(self, key):
+        selected = (self.dialog.askdirectory() if key == "repo" else
+                    self.dialog.askopenfilename(filetypes=[("JSON", "*.json")]))
+        if selected:
+            self.fields[key].set(selected)
+
+    def set_busy(self, value):
+        self.busy = value
+        for control in self.controls:
             control.configure(state="disabled" if value else "normal")
-        for button in exports:
-            button.configure(state="normal" if current is not None and not value else "disabled")
+        for button in self.exports:
+            button.configure(state="normal" if self.current is not None and not value else "disabled")
 
-    def finish(future):
-        nonlocal current
+    def start(self):
+        if self.busy:
+            return
+        self.current = None
+        children = self.table.get_children()
+        if children:
+            self.table.delete(*children)
+        request = Request(**{key: value.get() for key, value in self.fields.items()})
+        self.status.set("Verifying committed snapshots…")
+        self.set_busy(True)
+        future = self.executor.submit(request.run)
+        self.root.after(60, lambda: self.finish(future))
+
+    def finish(self, future):
         if not future.done():
-            root.after(60, lambda: finish(future))
+            self.root.after(60, lambda: self.finish(future))
             return
         try:
-            current = future.result()
-            status.set(summary(current))
-            for result in current["requirements"]:
-                table.insert("", "end", values=(result["id"], result["status"], json.dumps(result["evidence"], ensure_ascii=True)))
-            for finding in current["findings"]:
-                table.insert("", "end", values=(finding["code"], "fail", finding["path"]))
+            self.current = future.result()
+            report = self.current
+            findings = [(r["code"], "fail", r["path"]) for r in report["findings"]]
+            requirements = [(r["id"], r["status"], json.dumps(r["evidence"], ensure_ascii=True))
+                            for r in report["requirements"]]
+            rows = findings + sorted(requirements, key=lambda r: r[1] == "pass")
+            for row in rows[:self.MAX_VISIBLE]:
+                self.table.insert("", "end", values=row)
+            extra = f" | Showing {self.MAX_VISIBLE}/{len(rows)} rows; export for all." if len(rows) > self.MAX_VISIBLE else ""
+            self.status.set(summary(report) + extra)
         except Exception as exc:
-            status.set("Verification could not complete.")
-            messagebox.showerror("Verification error", str(exc))
+            self.current = None
+            self.status.set("Verification could not complete.")
+            self.messagebox.showerror("Verification error", str(exc))
         finally:
-            set_busy(False)
+            self.set_busy(False)
 
-    def start():
-        nonlocal current
-        current = None
-        table.delete(*table.get_children())
-        request = Request(**{key: value.get() for key, value in fields.items()})
-        status.set("Verifying committed snapshots…")
-        set_busy(True)
-        future = executor.submit(request.run)
-        root.after(60, lambda: finish(future))
-
-    def save(kind):
-        if current is None:
+    def save(self, kind):
+        if self.current is None:
             return
-        path = filedialog.asksaveasfilename(defaultextension="." + kind,
-                                           filetypes=[(kind.upper(), "*." + kind)])
+        path = self.dialog.asksaveasfilename(defaultextension="." + kind,
+                                             filetypes=[(kind.upper(), "*." + kind)])
         if path:
             try:
-                export(current, path, kind)
+                export(self.current, path, kind)
             except (OSError, ValueError) as exc:
-                messagebox.showerror("Export error", str(exc))
+                self.messagebox.showerror("Export error", str(exc))
 
-    actions = ttk.Frame(frame)
-    actions.grid(row=7, column=0, columnspan=3, sticky="ew", pady=(12, 0))
-    run = ttk.Button(actions, text="Verify", command=start)
-    run.pack(side="left")
-    controls.append(run)
-    exports = []
-    for kind in ("json", "html"):
-        button = ttk.Button(actions, text="Export " + kind.upper(), command=lambda k=kind: save(k), state="disabled")
-        button.pack(side="right", padx=(8, 0))
-        exports.append(button)
-
-    def close():
-        if busy:
-            messagebox.showinfo("Verification running", "Wait for the current read-only check to finish.")
+    def close(self):
+        if self.busy:
+            self.messagebox.showinfo("Verification running", "The current read-only check is still running.")
             return
-        executor.shutdown(wait=False)
-        root.destroy()
-    root.protocol("WM_DELETE_WINDOW", close)
+        self.executor.shutdown(wait=False)
+        self.root.destroy()
+
+
+def main():
+    import sys
+    import tkinter as tk
+
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        print(f"acv desktop: {exc}", file=sys.stderr)
+        return 3
+    DesktopApp(root)
     root.mainloop()
     return 0

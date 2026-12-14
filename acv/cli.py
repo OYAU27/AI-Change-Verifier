@@ -21,6 +21,9 @@ def main(argv=None):
         return observe_main(argv[1:])
     if argv and argv[0] == "schema":
         return schema_main(argv[1:])
+    if argv and argv[0] == "attest":
+        from .attestation import main as attest_main
+        return attest_main(argv[1:])
     if argv and argv[0] == "observe-container":
         from .container_observer import main as container_main
         return container_main(argv[1:])
