@@ -10,6 +10,7 @@ from .initialize import initialize
 from .reporting import sarif
 from .html_report import render
 from .observer import main as observe_main
+from .schema_cli import main as schema_main
 
 
 def main(argv=None):
@@ -18,6 +19,8 @@ def main(argv=None):
         return initialize(argv[1:])
     if argv and argv[0] == "observe":
         return observe_main(argv[1:])
+    if argv and argv[0] == "schema":
+        return schema_main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--repo", default=".")

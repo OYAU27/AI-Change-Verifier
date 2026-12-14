@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 (development candidate)
+- Packaged Draft 2020-12 schemas and schema export CLI.
+- Batch Git object reads with cumulative content limits.
+- Schema conformance and integration tests; documented related tools.
+
 ## 0.4.0 (development candidate)
 - Optional caller-isolated runtime observer, log hashes and commit-bound evidence.
 - Portable, script-free HTML reports.

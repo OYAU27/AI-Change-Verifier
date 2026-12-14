@@ -7,3 +7,5 @@ The default verifier reads committed trees and regular blobs, never executes can
 Report vulnerabilities privately to the maintainer if possible; do not publish secrets or exploit payloads in issues.
 
 The optional `acv observe` command executes commands from a separately trusted plan. It is **not a sandbox** and must run only inside an independently provisioned disposable environment with no credentials, secrets, network access, or sensitive host mounts. Checkout checks cannot prove the absence of all runtime tampering. The subprocess timeout does not guarantee child-process termination and log limits are checked after execution; enforce external process and disk quotas. A trusted supervisor must export the digest through a protected channel. Do not run this command on untrusted code on your workstation or with privileged CI credentials.
+
+Content checks batch-read only regular Git blobs, with a 2 MB per-object and 32 MB cumulative byte budget. Exceeding a limit fails closed. This does not bound the entire repository tree or Git subprocess memory; enforce environment-level quotas for adversarial repositories.
