@@ -2,11 +2,10 @@
 import fnmatch
 import hashlib
 import re
-from os import PathLike
 
 from .contract import load, validate_path
 from .git import Entry, Repository, VerificationError
-from .models import Finding, Observation, Report, Requirement, Verdict
+from .models import Finding, Observation, PathValue, Report, Requirement, Verdict
 from .evidence import bind_evidence
 
 
@@ -34,9 +33,9 @@ def leaf_changes(before: dict[str, Entry], after: dict[str, Entry]) -> list[str]
     return sorted(p for p in old.keys() | new.keys() if old.get(p) != new.get(p))
 
 
-def verify(root: str | PathLike[str], base_ref: str, head_ref: str,
+def verify(root: PathValue, base_ref: str, head_ref: str,
            contract_path: str = ".acv.json", *,
-           evidence_path: str | PathLike[str] | None = None,
+           evidence_path: PathValue | None = None,
            evidence_sha256: str | None = None) -> Report:
     repo = Repository(root)
     validate_path(contract_path)
@@ -47,13 +46,14 @@ def verify(root: str | PathLike[str], base_ref: str, head_ref: str,
     if raw is None:
         raise VerificationError("baseline contract missing or not a regular file")
     contract = load(raw)
+    contract_digest = digest(raw)
     if (evidence_path is None) != (evidence_sha256 is None):
         raise VerificationError("evidence path and trusted digest must be supplied together")
     records: dict[str, Observation] = {}
     evidence_digest: str | None = None
     if evidence_path is not None and evidence_sha256 is not None:
         records, evidence_digest = bind_evidence(
-            evidence_path, evidence_sha256, base, head, digest(raw), contract["requirements"]
+            evidence_path, evidence_sha256, base, head, contract_digest, contract["requirements"]
         )
     repo.prefetch(after.get(rule['path']) for rule in contract['requirements'] if rule['kind'] == 'contains')
     protected = compile_patterns(contract.get('protect', []))
@@ -103,7 +103,7 @@ def verify(root: str | PathLike[str], base_ref: str, head_ref: str,
         "unverified" if "unverified" in statuses else "pass"
     )
     return {"schema_version": 1, "base": base, "head": head,
-            "contract_path": contract_path, "contract_sha256": digest(raw),
+            "contract_path": contract_path, "contract_sha256": contract_digest,
             "verdict": verdict, "changed_paths": changed, "findings": findings,
             "requirements": outcomes,
             "runtime_evidence_sha256": evidence_digest,

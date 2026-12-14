@@ -2,7 +2,7 @@
 
 ## 1.0.2
 - Seeded malformed-input fuzzing and Git differential verification.
-- Focused static analysis, typed API, coverage threshold and real-source benchmark workflow.
+- Strict whole-package typing, shared validated wire models, 90% combined coverage gate and real-source benchmark workflow.
 - Immutable Action pins, automated update proposals and GitHub artifact provenance.
 - Compatibility policy and external usability evaluation protocol.
 
@@ -13,10 +13,8 @@
 - Reject container entrypoints under candidate and mutable/system mounts; restrict temporary private-key permissions.
 - Preserve v1.0.0 release and add targeted regression fixtures.
 
-## Unreleased
-- Installed CLI demonstration with actual Git and runtime fixture evidence, three verdict reports, and a reviewer-controlled workflow template.
-
 ## 1.0.0
+- Installed CLI demonstration with actual Git and runtime fixture evidence, three verdict reports, and a reviewer-controlled workflow template.
 - Reusable read-only composite GitHub Action with actual pass/fail smoke tests and coding-agent workflow guidance.
 - First supported release line: baseline-bound Git verification, structured reports, optional runtime evidence collection and detached signatures.
 - Native Tk desktop verification, restricted Linux container adapter and packaged versioned schemas.

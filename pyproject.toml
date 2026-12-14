@@ -29,7 +29,7 @@ acv = "acv.cli:main"
 include = ["acv*"]
 
 [tool.setuptools.package-data]
-acv = ["schemas/*.json"]
+acv = ["schemas/*.json", "py.typed"]
 
 [project.optional-dependencies]
 test = ["jsonschema>=4.18,<5"]
