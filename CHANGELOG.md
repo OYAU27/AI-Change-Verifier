@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0rc1 (release candidate)
+- Installed-package end-to-end regression and reproducible reference evaluation.
+- Strict evidence identities and portable paths, OpenSSL 3 detection, and byte-correct SARIF paths.
+- Release criteria and benchmark artifacts.
+
 ## 0.7.0 (development candidate)
 - Detached Ed25519 evidence signatures and wrong-key/tamper tests.
 - Container exit-state validation, cleanup regressions, and real desktop smoke test.

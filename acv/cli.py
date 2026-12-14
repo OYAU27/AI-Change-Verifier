@@ -27,20 +27,24 @@ def main(argv=None):
     if argv and argv[0] == "observe-container":
         from .container_observer import main as container_main
         return container_main(argv[1:])
-    if argv == ["desktop"]:
+    if argv and argv[0] == "desktop":
+        desktop_parser = argparse.ArgumentParser(prog="acv desktop", description="Read-only desktop verification")
+        desktop_parser.parse_args(argv[1:])
         try:
             from .desktop import main as desktop_main
             return desktop_main()
         except (ImportError, RuntimeError, OSError) as exc:
             print(f"acv desktop: {exc}", file=sys.stderr)
             return 3
-    parser = argparse.ArgumentParser(description=__doc__)
+    if argv and argv[0] == "verify":
+        argv = argv[1:]
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Commands: verify, init, schema, desktop, observe, observe-container, attest. Use acv COMMAND --help for details.")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--repo", default=".")
     parser.add_argument("--base", required=True, help="approved baseline commit")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--contract", default=".acv.json")
-    parser.add_argument("--output", help="new JSON report file; never overwritten")
+    parser.add_argument("--output", help="new report file; never overwritten")
     parser.add_argument("--evidence", help="external runtime observation JSON")
     parser.add_argument("--evidence-sha256", help="independently trusted SHA-256 of observations")
     parser.add_argument("--format", choices=("json", "sarif", "html"), default="json")

@@ -11,3 +11,7 @@ Documentation review, not a head-to-head runtime benchmark. No superiority or ex
 ## Measurement protocol
 
 Run `python examples/benchmark.py --files 1000 --iterations 5` for ACV's synthetic correctness and latency measurements. Compare tools only on a common declared task, pinned revisions, identical inputs and machine configuration; report unsupported scenarios separately. The tools consume different evidence types, so their published timing numbers are not directly comparable. No third-party executables were run for this review. Do not treat a protected-file mutation check as proof that all behavioral regressions are detected.
+
+## Reference evaluation
+
+`python examples/evaluate.py` exercises nine synthetic static contract scenarios on real Git commits and compares ACV against a minimal file-existence reference. It reports both expected and observed decisions and per-scenario latency. The reference is deliberately weaker; it is not a named competing project. The package workflow also runs a 1,000-file synthetic latency benchmark. A fair cross-tool performance experiment remains unperformed because the tools have different inputs and verification semantics.
