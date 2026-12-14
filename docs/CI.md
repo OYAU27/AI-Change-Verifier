@@ -33,3 +33,5 @@ Example step (replace all placeholders):
         path: ${{ steps.acv.outputs.report }}
 
 Keep the baseline ID and gate workflow under reviewer control. A candidate-controlled workflow or a local action checked out from a candidate is not an independent gate. Do not execute untrusted candidate code or use privileged pull_request_target workflows. Configure required checks using your own trusted workflow policy. The bundled Action is reusable via GitHub; Marketplace publication is separate.
+
+A complete reviewer-triggered workflow template is available in [examples/github-review-gate.yml](../examples/github-review-gate.yml). Replace the ACV pin with a reviewed full commit SHA before installing it. Restrict execution and edits to trusted maintainers; it is not an automatic PR approval mechanism.

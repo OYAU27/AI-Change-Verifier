@@ -9,6 +9,18 @@
 
 ACV is an offline, open-source verification tool for AI-assisted and human-authored code changes. It checks committed snapshots against a contract that is controlled by the reviewer rather than the implementing agent. No AI model, API key, or runtime Python dependency is required.
 
+## Try it without risking a repository
+
+After installing, run `acv demo --output-dir acv-demo` and open `acv-demo/fail.html` in your browser. ACV creates an isolated temporary synthetic Git repository, checks three real committed snapshots or evidence states, and exports self-contained reports. It does not change your own Git repository or execute candidate code.
+
+| Demonstration | Expected result |
+| --- | --- |
+| Implementation present, runtime proof missing | **UNVERIFIED** |
+| Independent fixture check produces valid evidence | **PASS** |
+| Candidate changes a protected test | **FAIL** |
+
+The examples are synthetic, not customer results. See [the first-run guide](docs/QUICKSTART.md) for exact commands and how to interpret evidence.
+
 ## Why ACV?
 
 - **Baseline-owned rules:** candidate commits cannot silently replace the approved contract.
@@ -28,7 +40,7 @@ git clone https://github.com/OYAU27/AI-Change-Verifier.git
 cd AI-Change-Verifier
 python -m pip install .
 acv --help
-python examples/demo.py
+acv demo --output-dir acv-demo
 ```
 
 Alternatively, download a verified wheel from [GitHub Releases](https://github.com/OYAU27/AI-Change-Verifier/releases) when available. PyPI publication is separate and not implied.

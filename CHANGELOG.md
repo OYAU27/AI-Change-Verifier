@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Installed CLI demonstration with actual Git and runtime fixture evidence, three verdict reports, and a reviewer-controlled workflow template.
+
 ## 1.0.0
 - Reusable read-only composite GitHub Action with actual pass/fail smoke tests and coding-agent workflow guidance.
 - First supported release line: baseline-bound Git verification, structured reports, optional runtime evidence collection and detached signatures.
