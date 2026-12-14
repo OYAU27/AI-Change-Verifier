@@ -11,4 +11,8 @@ A release candidate is not a published stable release. Before tagging a stable v
 
 Review [SECURITY](../SECURITY.md), [comparison scope](COMPARISON.md) and open issues. Do not claim hostile-code sandboxing, real-world adoption, or peer performance superiority. Release artifacts from GitHub Actions are not the same as a published GitHub Release or a PyPI package.
 
-For an authorized maintainer: verify the final main commit, update the version and changelog to the approved stable version, rerun all checks, create an annotated tag and GitHub Release, and attach the verified artifacts. Publish to PyPI only after project ownership/name availability, trusted publishing and account configuration are confirmed. Never commit credentials. Preserve real development history.
+For an authorized maintainer: verify the final main commit, update the version and changelog to the approved stable version, rerun all checks, create a version tag and GitHub Release, and attach the verified artifacts. Publish to PyPI only after project ownership/name availability, trusted publishing and account configuration are confirmed. Never commit credentials. Preserve real development history.
+
+## Automated v1.0.0 release
+
+The Release workflow runs on a version-file change on main (or a maintainer's manual dispatch on main). It reuses all five verification workflows for the exact event commit. Only the final publish job has repository write permission. It downloads the verified distributions, adds SHA-256 checksums and publishes a GitHub Release targeting that commit. A failed check prevents publication. If a release or tag already exists, the workflow stops rather than replacing it. PyPI publishing is not enabled.

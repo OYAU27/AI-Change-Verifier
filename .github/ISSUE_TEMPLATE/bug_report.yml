@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a reproducible verification or installation problem
+title: "[Bug]: "
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Provide minimal synthetic inputs and exact commands. Never include secrets or proprietary code.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: ACV, Python, Git and operating system versions
+    validations:
+      required: true

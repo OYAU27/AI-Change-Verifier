@@ -34,6 +34,9 @@
 - Installed-wheel integration smoke test, nine-case synthetic evaluation, and 1,000-file benchmark artifact.
 - Evidence identity and portable-path hardening, CLI discovery and OpenSSL capability detection.
 
+## v1.0 — release preparation
+- Versioned documentation, release-gated distributions and checksums.
+
 ## Future work (not implemented)
 - VM-level isolation and stronger supervised evidence provenance.
 - Trusted reusable CI integration and signed reports.
