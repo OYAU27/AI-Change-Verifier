@@ -5,6 +5,10 @@
 - Deterministic JSON reports and explicit unverified outcomes.
 - Cross-platform CI and synthetic integration tests.
 
+## v0.2 — evidence import
+- Optional externally pinned runtime observations bound to baseline, head, contract and check identifier.
+- Explicit missing, failing, replayed and malformed observation handling.
+
 ## Future work (not implemented)
 - Versioned report and contract JSON schemas.
 - Independently collected runtime evidence tied to immutable commit and test identities.

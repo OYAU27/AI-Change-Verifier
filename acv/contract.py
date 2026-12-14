@@ -54,6 +54,10 @@ def load(raw):
         if kind not in ("exists", "absent", "contains", "changed", "runtime"):
             raise VerificationError(f"unsupported requirement kind: {kind}")
         fields = {"id", "kind", "description"}
+        if kind == "runtime" and "check" in rule:
+            fields.add("check")
+            if not isinstance(rule["check"], str) or not rule["check"].strip():
+                raise VerificationError("runtime check must be a non-empty identifier")
         if kind != "runtime":
             fields.add("path")
             validate_path(rule.get("path"))

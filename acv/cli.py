@@ -16,9 +16,12 @@ def main(argv=None):
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--contract", default=".acv.json")
     parser.add_argument("--output", help="new JSON report file; never overwritten")
+    parser.add_argument("--evidence", help="external runtime observation JSON")
+    parser.add_argument("--evidence-sha256", help="independently trusted SHA-256 of observations")
     args = parser.parse_args(argv)
     try:
-        report = verify(args.repo, args.base, args.head, args.contract)
+        report = verify(args.repo, args.base, args.head, args.contract,
+                        evidence_path=args.evidence, evidence_sha256=args.evidence_sha256)
         result = json.dumps(report, indent=2, ensure_ascii=True, sort_keys=True) + "\n"
         if args.output:
             with open(args.output, "x", encoding="utf-8") as stream:
