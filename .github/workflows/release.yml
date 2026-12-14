@@ -1,4 +1,4 @@
-name: Release v1.0.2
+name: Release
 on:
   push:
     branches: [main]
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: release-v1-0-2
+  group: release-main
   cancel-in-progress: false
 jobs:
   ci:
@@ -30,8 +30,42 @@ jobs:
   quality:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/quality.yml
-  publish:
+  prepare:
     needs: [ci, package, container, desktop, signature, quality]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.assets.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: acv-distributions
+          path: release-inputs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: acv-quality
+          path: release-quality
+      - name: Verify metadata and assemble release files
+        id: assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python examples/prepare_release.py --source . --inputs release-inputs --output release-assets --quality release-quality)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-assets
+          path: release-assets/
+          if-no-files-found: error
+  publish:
+    needs: prepare
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -42,50 +76,39 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: acv-distributions
+          name: release-assets
           path: release-assets
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: acv-quality
-          path: release-assets
-      - name: Verify expected distribution names and compute checksums
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd release-assets
-          test -f dist/ai_change_verifier-1.0.2-py3-none-any.whl
-          test -f dist/ai_change_verifier-1.0.2.tar.gz
-          test -f evaluation.json
-          test -f benchmark.json
-          mv dist/ai_change_verifier-1.0.2-py3-none-any.whl .
-          mv dist/ai_change_verifier-1.0.2.tar.gz .
-          test -f demo-reports/pass.html
-          test -f demo-reports/fail.html
-          test -f demo-reports/unverified.html
-          python3 -m zipfile -c demo-reports.zip demo-reports
-          sha256sum ai_change_verifier-1.0.2-py3-none-any.whl ai_change_verifier-1.0.2.tar.gz evaluation.json benchmark.json demo-reports.zip coverage.json real-benchmark.json strict-mypy.txt > SHA256SUMS
-      - name: Attest release distribution provenance
+      - name: Verify asset checksums before attestation
+        run: cd release-assets && sha256sum --check --strict SHA256SUMS
+      - name: Attest verified distribution provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
-            release-assets/ai_change_verifier-1.0.2-py3-none-any.whl
-            release-assets/ai_change_verifier-1.0.2.tar.gz
-      - name: Publish the verified release
+            release-assets/*.whl
+            release-assets/*.tar.gz
+      - name: Publish only the verified release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TARGET_SHA: ${{ github.sha }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view v1.0.2 >/dev/null 2>&1; then
-            echo "Version already published; refusing to overwrite."
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$VERSION"
+          (cd release-assets && sha256sum --check --strict SHA256SUMS)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
             exit 1
           fi
-          if gh api "repos/$GH_REPO/git/ref/tags/v1.0.2" >/dev/null 2>&1; then
-            echo "Version tag already exists; refusing to retarget."
-            exit 1
+          if existing=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha'); then
+            if [[ "$existing" != "$TARGET_SHA" ]]; then
+              echo "Existing tag targets a different commit; refusing to retarget."
+              exit 1
+            fi
+            echo "Recovering existing tag at the verified commit."
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$TARGET_SHA" >/dev/null
           fi
-          # Create a ref at the verified commit; a racing duplicate fails closed.
-          gh api --method POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/v1.0.2 -f sha="$TARGET_SHA" >/dev/null
-          gh release create v1.0.2 --verify-tag --title "AI Change Verifier v1.0.2" --notes "Quality release with adversarial regression tests, static checks, pinned source-tree benchmark and distribution provenance. All release-gate jobs passed for commit $TARGET_SHA. Includes wheel, source distribution, synthetic evaluation, benchmark, demo reports and checksums. See SECURITY.md for trust boundaries. Not independently security-audited; no verified external adoption is claimed." release-assets/ai_change_verifier-1.0.2-py3-none-any.whl release-assets/ai_change_verifier-1.0.2.tar.gz release-assets/evaluation.json release-assets/benchmark.json release-assets/demo-reports.zip release-assets/coverage.json release-assets/real-benchmark.json release-assets/strict-mypy.txt release-assets/SHA256SUMS
+          gh release create "$tag" --verify-tag --title "AI Change Verifier $tag" --notes "All release-gate jobs passed for commit $TARGET_SHA. Includes verified wheel, source distribution, synthetic evaluation, benchmark, demo reports, quality evidence, provenance and checksums. See CHANGELOG.md and SECURITY.md for changes and trust boundaries. Not independently security-audited; no verified external adoption is claimed." release-assets/*

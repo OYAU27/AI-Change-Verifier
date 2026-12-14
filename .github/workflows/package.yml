@@ -26,6 +26,8 @@ jobs:
       - run: acv demo --output-dir demo-reports
       - run: python examples/evaluate.py > evaluation.json
       - run: python examples/benchmark.py --files 1000 --iterations 5 > benchmark.json
+      - name: Exercise release assembly before publication
+        run: python examples/prepare_release.py --source . --inputs . --output local-release-check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: acv-distributions

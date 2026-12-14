@@ -43,7 +43,7 @@ acv --help
 acv demo --output-dir acv-demo
 ```
 
-Alternatively, download a verified wheel from [GitHub Releases](https://github.com/OYAU27/AI-Change-Verifier/releases) when available. PyPI publication is separate and not implied.
+Alternatively, download the wheel and `SHA256SUMS` from [GitHub Releases](https://github.com/OYAU27/AI-Change-Verifier/releases/latest). Verify the wheel against the published checksum, then install it with `python -m pip install path/to/downloaded.whl` (replace the path with the actual wheel filename). PyPI publication is optional and not enabled.
 
 In a target repository, create and review a starter contract before implementation:
 
