@@ -1,0 +1,30 @@
+"""Command-line interface for ACV."""
+import argparse
+import json
+import sys
+
+from . import __version__
+from .git import VerificationError
+from .verifier import verify
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--repo", default=".")
+    parser.add_argument("--base", required=True, help="approved baseline commit")
+    parser.add_argument("--head", default="HEAD")
+    parser.add_argument("--contract", default=".acv.json")
+    parser.add_argument("--output", help="new JSON report file; never overwritten")
+    args = parser.parse_args(argv)
+    try:
+        report = verify(args.repo, args.base, args.head, args.contract)
+        result = json.dumps(report, indent=2, ensure_ascii=True, sort_keys=True) + "\n"
+        if args.output:
+            with open(args.output, "x", encoding="utf-8") as stream:
+                stream.write(result)
+        sys.stdout.write(result)
+        return {"pass": 0, "fail": 1, "unverified": 2}[report["verdict"]]
+    except (VerificationError, OSError, ValueError) as exc:
+        print(f"acv: {exc}", file=sys.stderr)
+        return 3
