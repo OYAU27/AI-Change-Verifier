@@ -15,9 +15,10 @@ import sys
 import tempfile
 import time
 import uuid
+from .models import PathValue, Observation
 
 from .contract import load, validate_path
-from .git import Repository, VerificationError
+from .git import Entry, Repository, VerificationError
 from .observer import MAX_LOG, outside, read_plan
 
 IMAGE = re.compile(r"(?:sha256:[0-9a-f]{64}|[a-zA-Z0-9./:_-]+@sha256:[0-9a-f]{64})")
@@ -25,7 +26,7 @@ MAX_SNAPSHOT = 32_000_000
 MAX_FILES = 10_000
 
 
-def materialize(repo, commit, target):
+def materialize(repo: Repository, commit: str, target: Path) -> None:
     """Export exact regular Git blobs, without checkout filters or .git."""
     tree = repo.tree(commit)
     parents = {name.rpartition("/")[0] for name in tree}
@@ -39,14 +40,20 @@ def materialize(repo, commit, target):
         if any(part.casefold() == ".git" for part in name.split("/")) or not entry.regular:
             raise VerificationError("snapshot contains unsupported Git entry")
     repo.prefetch(entry for _, entry in entries)
-    if sum(len(repo.read(entry)) for _, entry in entries) > MAX_SNAPSHOT:
+    def regular_blob(entry: Entry) -> bytes:
+        data = repo.read(entry)
+        if data is None:
+            raise VerificationError("snapshot blob is not a regular file")
+        return data
+
+    if sum(len(regular_blob(entry)) for _, entry in entries) > MAX_SNAPSHOT:
         raise VerificationError("snapshot expanded size exceeds limit")
     target.mkdir(mode=0o755)
     for name, entry in entries:
         path = target.joinpath(*name.split("/"))
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
         with path.open("xb") as stream:
-            stream.write(repo.read(entry))
+            stream.write(regular_blob(entry))
         path.chmod(0o555 if entry.mode == "100755" else 0o444)
     for path in target.rglob("*"):
         if path.is_dir():
@@ -56,7 +63,7 @@ def materialize(repo, commit, target):
 
 class Docker:
     """A local, trusted daemon only; no ambient Docker context or socket mounts."""
-    def __init__(self):
+    def __init__(self) -> None:
         if sys.platform != "linux":
             raise VerificationError("container observer currently requires a Linux host")
         executable = shutil.which("docker")
@@ -66,7 +73,7 @@ class Docker:
         self.env = {key: value for key, value in os.environ.items()
                     if key in ("PATH", "LANG", "LC_ALL")}
 
-    def control(self, *args):
+    def control(self, *args: str) -> bytes:
         try:
             proc = subprocess.run(self.prefix + list(args), env=self.env,
                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
@@ -77,7 +84,7 @@ class Docker:
                                     proc.stderr.decode("utf-8", "replace")[:1000])
         return proc.stdout
 
-    def validate_image(self, image):
+    def validate_image(self, image: str) -> None:
         if not isinstance(image, str) or not IMAGE.fullmatch(image):
             raise VerificationError("use a locally available immutable image ID or digest")
         config = json.loads(self.control("image", "inspect", "--format", "{{json .Config}}", image))
@@ -85,7 +92,7 @@ class Docker:
             raise VerificationError("trusted image must not declare writable volumes")
 
     @staticmethod
-    def create_args(name, image, snapshot, argv):
+    def create_args(name: str, image: str, snapshot: Path, argv: list[str]) -> list[str]:
         if "," in str(snapshot):
             raise VerificationError("snapshot path contains unsupported mount delimiter")
         entrypoint = PurePosixPath(argv[0])
@@ -104,7 +111,7 @@ class Docker:
                 "--env", "PYTHONDONTWRITEBYTECODE=1",
                 "--entrypoint", argv[0], image, *argv[1:]]
 
-    def capture(self, name, output, timeout):
+    def capture(self, name: str, output: Path, timeout: int) -> tuple[int, str]:
         deadline = time.monotonic() + timeout
         digest = hashlib.sha256()
         size = 0
@@ -112,13 +119,16 @@ class Docker:
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT)
         try:
+            pipe = proc.stdout
+            if pipe is None:
+                raise VerificationError("container stdout pipe unavailable")
             with selectors.DefaultSelector() as selector, output.open("xb") as stream:
-                selector.register(proc.stdout, selectors.EVENT_READ)
+                selector.register(pipe, selectors.EVENT_READ)
                 while True:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0 or not selector.select(remaining):
                         raise VerificationError("container check timed out")
-                    block = os.read(proc.stdout.fileno(), 65536)
+                    block = os.read(pipe.fileno(), 65536)
                     if not block:
                         break
                     size += len(block)
@@ -134,9 +144,10 @@ class Docker:
             if proc.poll() is None:
                 proc.kill()
                 proc.wait()
-            proc.stdout.close()
+            if proc.stdout is not None:
+                proc.stdout.close()
 
-    def run(self, image, snapshot, argv, output, timeout):
+    def run(self, image: str, snapshot: Path, argv: list[str], output: Path, timeout: int) -> tuple[int, str]:
         name = "acv-" + uuid.uuid4().hex
         args = self.create_args(name, image, snapshot, argv)
         created = False
@@ -145,10 +156,13 @@ class Docker:
             created = True
             attach_code, log_digest = self.capture(name, output, timeout)
             state = json.loads(self.control("inspect", "--format", "{{json .State}}", name))
+            if not isinstance(state, dict):
+                raise VerificationError("invalid container exit state")
             code = state.get("ExitCode")
             if (state.get("Status") != "exited" or state.get("Error")
                     or type(code) is not int or attach_code != code):
                 raise VerificationError("container did not produce a reliable exit state")
+            assert isinstance(code, int)
             return code, log_digest
         finally:
             # Remove even on timeout or excessive output. Cleanup failure blocks evidence.
@@ -159,8 +173,9 @@ class Docker:
                     raise
 
 
-def observe_container(root, base_ref, head_ref, plan_path, output_dir, image,
-                      *, contract_path=".acv.json", acknowledged=False):
+def observe_container(root: PathValue, base_ref: str, head_ref: str, plan_path: PathValue,
+                      output_dir: PathValue, image: str, *, contract_path: str = ".acv.json",
+                      acknowledged: bool = False) -> str:
     if not acknowledged:
         raise VerificationError("explicit disposable-host acknowledgement required")
     repo = Repository(root)
@@ -178,7 +193,7 @@ def observe_container(root, base_ref, head_ref, plan_path, output_dir, image,
     docker = Docker()
     docker.validate_image(image)
     output.mkdir(parents=False, exist_ok=False)
-    records = []
+    records: list[Observation] = []
     with tempfile.TemporaryDirectory(prefix="acv-snapshot-", dir="/tmp") as folder:
         snapshot = Path(folder) / "source"
         materialize(repo, head, snapshot)
@@ -195,7 +210,7 @@ def observe_container(root, base_ref, head_ref, plan_path, output_dir, image,
     return hashlib.sha256(encoded).hexdigest()
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="acv observe-container", description=__doc__)
     for option in ("repo", "base", "head", "plan", "output-dir", "image"):
         parser.add_argument("--" + option, required=True)

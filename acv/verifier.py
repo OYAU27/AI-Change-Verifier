@@ -5,26 +5,27 @@ import re
 from os import PathLike
 
 from .contract import load, validate_path
-from .git import Repository, VerificationError
+from .git import Entry, Repository, VerificationError
+from .models import Finding, Observation, Report, Requirement, Verdict
 from .evidence import bind_evidence
 
 
-def digest(data):
+def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def compile_patterns(patterns):
+def compile_patterns(patterns: list[str]) -> tuple[re.Pattern[str], ...]:
     return tuple(re.compile(fnmatch.translate(pattern)) for pattern in patterns)
 
 
-def matches(name, patterns):
+def matches(name: str, patterns: tuple[re.Pattern[str], ...]) -> bool:
     return any(pattern.match(name) for pattern in patterns)
 
 
-def leaf_changes(before, after):
+def leaf_changes(before: dict[str, Entry], after: dict[str, Entry]) -> list[str]:
     # Nonempty directory IDs change with their children. Empty tree objects
     # are leaves too: omitting them hides legitimate committed tree changes.
-    def leaves(entries):
+    def leaves(entries: dict[str, Entry]) -> dict[str, Entry]:
         parents = {path.rpartition("/")[0] for path in entries}
         return {path: entry for path, entry in entries.items()
                 if entry.kind != "tree" or path not in parents}
@@ -36,7 +37,7 @@ def leaf_changes(before, after):
 def verify(root: str | PathLike[str], base_ref: str, head_ref: str,
            contract_path: str = ".acv.json", *,
            evidence_path: str | PathLike[str] | None = None,
-           evidence_sha256: str | None = None) -> dict[str, object]:
+           evidence_sha256: str | None = None) -> Report:
     repo = Repository(root)
     validate_path(contract_path)
     base, head = repo.resolve(base_ref), repo.resolve(head_ref)
@@ -48,8 +49,9 @@ def verify(root: str | PathLike[str], base_ref: str, head_ref: str,
     contract = load(raw)
     if (evidence_path is None) != (evidence_sha256 is None):
         raise VerificationError("evidence path and trusted digest must be supplied together")
-    records, evidence_digest = {}, None
-    if evidence_path is not None:
+    records: dict[str, Observation] = {}
+    evidence_digest: str | None = None
+    if evidence_path is not None and evidence_sha256 is not None:
         records, evidence_digest = bind_evidence(
             evidence_path, evidence_sha256, base, head, digest(raw), contract["requirements"]
         )
@@ -58,24 +60,25 @@ def verify(root: str | PathLike[str], base_ref: str, head_ref: str,
     allowed = compile_patterns(contract.get('allow', []))
     changed = leaf_changes(before, after)
     changed_set = set(changed)
-    findings = []
+    findings: list[Finding] = []
     for name in changed:
         if name == contract_path or matches(name, protected):
             findings.append({"code": "protected-change", "path": name})
         if "allow" in contract and not matches(name, allowed):
             findings.append({"code": "outside-scope", "path": name})
-    outcomes = []
+    outcomes: list[Requirement] = []
     for rule in contract["requirements"]:
         kind = rule["kind"]
-        result = {"id": rule["id"], "kind": kind}
+        status: Verdict
+        evidence: str | dict[str, object]
         if kind == "runtime":
             observation = records.get(rule["id"])
             if observation is None:
-                result.update(status="unverified", evidence="No pinned observation for approved check.")
+                status, evidence = "unverified", "No pinned observation for approved check."
             else:
-                result.update(status="pass" if observation["exit_code"] == 0 else "fail",
-                              evidence={**observation, "bundle_sha256": evidence_digest,
-                                        "trust": "caller-pinned external observation"})
+                status = "pass" if observation["exit_code"] == 0 else "fail"
+                evidence = {**observation, "bundle_sha256": evidence_digest,
+                            "trust": "caller-pinned external observation"}
         else:
             name = rule["path"]
             entry = after.get(name)
@@ -93,10 +96,10 @@ def verify(root: str | PathLike[str], base_ref: str, head_ref: str,
                 ok = data is not None and rule["text"].encode("utf-8") in data
                 if data is not None:
                     evidence["sha256"] = digest(data)
-            result.update(status="pass" if ok else "fail", evidence=evidence)
-        outcomes.append(result)
+            status = "pass" if ok else "fail"
+        outcomes.append({"id": rule["id"], "kind": kind, "status": status, "evidence": evidence})
     statuses = {r["status"] for r in outcomes}
-    verdict = "fail" if findings or "fail" in statuses else (
+    verdict: Verdict = "fail" if findings or "fail" in statuses else (
         "unverified" if "unverified" in statuses else "pass"
     )
     return {"schema_version": 1, "base": base, "head": head,

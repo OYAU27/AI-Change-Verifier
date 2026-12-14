@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from typing import cast
+from .models import PathValue, PlanItem, Observation
 
 from .contract import load, reject_constant, unique_object, validate_path
 from .git import Repository, VerificationError
@@ -14,14 +16,14 @@ MAX_PLAN = 256_000
 MAX_LOG = 16_000_000
 
 
-def outside(path, root):
+def outside(path: PathValue, root: Path) -> Path:
     resolved = Path(path).resolve()
     if resolved == root or root in resolved.parents:
         raise VerificationError("trusted plan, executable and output must be outside candidate checkout")
     return resolved
 
 
-def clean_checkout(repo, head):
+def clean_checkout(repo: Repository, head: str) -> None:
     root = Path(os.fsdecode(repo.run("rev-parse", "--show-toplevel").stdout.rstrip(b"\r\n"))).resolve()
     if root != repo.root or repo.resolve("HEAD") != head:
         raise VerificationError("observer requires the exact candidate checkout root and HEAD")
@@ -30,7 +32,7 @@ def clean_checkout(repo, head):
         raise VerificationError("observer requires a clean checkout including ignored files")
 
 
-def read_plan(path, expected):
+def read_plan(path: Path, expected: dict[str, str]) -> list[PlanItem]:
     with path.open("rb") as stream:
         raw = stream.read(MAX_PLAN + 1)
     if len(raw) > MAX_PLAN:
@@ -58,10 +60,10 @@ def read_plan(path, expected):
         executable = Path(argv[0])
         if not executable.is_absolute() or executable.suffix.lower() in (".bat", ".cmd"):
             raise VerificationError("use an absolute native executable, not a shell batch file")
-    return data
+    return cast(list[PlanItem], data)
 
 
-def hash_log(path):
+def hash_log(path: Path) -> str:
     total = 0
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -73,8 +75,8 @@ def hash_log(path):
     return digest.hexdigest()
 
 
-def observe(root, base_ref, head_ref, plan_path, output_dir, *,
-            isolated=False, contract_path=".acv.json"):
+def observe(root: PathValue, base_ref: str, head_ref: str, plan_path: PathValue,
+            output_dir: PathValue, *, isolated: bool = False, contract_path: str = ".acv.json") -> str:
     if not isolated:
         raise VerificationError("explicit isolated-environment acknowledgement required")
     repo = Repository(root)
@@ -96,7 +98,7 @@ def observe(root, base_ref, head_ref, plan_path, output_dir, *,
             raise VerificationError("trusted executable not found")
         item["argv"][0] = str(executable)
     destination.mkdir(parents=False, exist_ok=False)
-    records = []
+    records: list[Observation] = []
     # No ambient secret variables. This is not a security sandbox.
     allowed = {"PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP",
                "TMPDIR", "LANG", "LC_ALL", "HOME", "USERPROFILE"}
@@ -124,7 +126,7 @@ def observe(root, base_ref, head_ref, plan_path, output_dir, *,
     return hashlib.sha256(encoded).hexdigest()
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="acv observe", description=__doc__)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--base", required=True)

@@ -15,12 +15,13 @@ import tempfile
 
 from .evidence import MAX_EVIDENCE_BYTES, read_evidence
 from .git import VerificationError
+from .models import PathValue
 
 MAX_KEY_BYTES = 65536
 ED25519_SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
 
 
-def bounded_read(path, limit):
+def bounded_read(path: PathValue, limit: int) -> bytes:
     with Path(path).open("rb") as stream:
         raw = stream.read(limit + 1)
     if not raw or len(raw) > limit:
@@ -29,7 +30,7 @@ def bounded_read(path, limit):
 
 
 @lru_cache(maxsize=1)
-def openssl_executable():
+def openssl_executable() -> str:
     executable = shutil.which("openssl")
     if not executable:
         raise VerificationError("trusted OpenSSL 3 executable is required")
@@ -43,7 +44,7 @@ def openssl_executable():
     return executable
 
 
-def supported():
+def supported() -> bool:
     try:
         openssl_executable()
         return True
@@ -51,7 +52,7 @@ def supported():
         return False
 
 
-def openssl(*args):
+def openssl(*args: PathValue) -> bytes:
     executable = openssl_executable()
     try:
         result = subprocess.run([executable, *map(str, args)],
@@ -63,14 +64,14 @@ def openssl(*args):
     return result.stdout
 
 
-def check_key(path, public):
+def check_key(path: PathValue, public: bool) -> None:
     flags = ["-pubin"] if public else []
     der = openssl("pkey", *flags, "-in", path, "-pubout", "-outform", "DER")
     if len(der) != 44 or not der.startswith(ED25519_SPKI_PREFIX):
         raise VerificationError("attestation requires an Ed25519 key")
 
 
-def evidence_bytes(path):
+def evidence_bytes(path: PathValue) -> tuple[bytes, str]:
     raw = bounded_read(path, MAX_EVIDENCE_BYTES)
     digest = hashlib.sha256(raw).hexdigest()
     # Re-reading is safe: the exact digest must match before structural validation.
@@ -78,7 +79,7 @@ def evidence_bytes(path):
     return raw, digest
 
 
-def sign(evidence, private_key, output):
+def sign(evidence: PathValue, private_key: PathValue, output: PathValue) -> str:
     raw, digest = evidence_bytes(evidence)
     key_bytes = bounded_read(private_key, MAX_KEY_BYTES)
     with tempfile.TemporaryDirectory(prefix="acv-sign-") as directory:
@@ -96,7 +97,7 @@ def sign(evidence, private_key, output):
     return digest
 
 
-def verify_signature(evidence, signature, public_key):
+def verify_signature(evidence: PathValue, signature: PathValue, public_key: PathValue) -> str:
     raw, digest = evidence_bytes(evidence)
     key_bytes = bounded_read(public_key, MAX_KEY_BYTES)
     signature_bytes = bounded_read(signature, 64)
@@ -114,7 +115,7 @@ def verify_signature(evidence, signature, public_key):
     return digest
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="acv attest", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     signer = sub.add_parser("sign")
