@@ -1,0 +1,62 @@
+name: Publish v1.0.0 to PyPI
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pypi-v1-0-0
+  cancel-in-progress: false
+jobs:
+  verify-release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'OYAU27/AI-Change-Verifier'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Retrieve the verified GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v1.0.0" --jq '.object.sha')" = 'b5920f20a26cd767b211fd5c0fa25d6b76e1e901'
+          gh release view v1.0.0 --json isDraft,isPrerelease,tagName --jq '(.isDraft == false and .isPrerelease == false and .tagName == "v1.0.0")' | grep -Fx true
+          mkdir release-assets
+          gh release download v1.0.0 --dir release-assets
+          cd release-assets
+          sha256sum --check --strict SHA256SUMS
+          for file in ai_change_verifier-1.0.0-py3-none-any.whl ai_change_verifier-1.0.0.tar.gz; do
+            test -f "$file"
+            grep -Eq "^[0-9a-f]{64}  ${file//./\\.}$" SHA256SUMS
+          done
+          mkdir ../dist
+          cp ai_change_verifier-1.0.0-py3-none-any.whl ai_change_verifier-1.0.0.tar.gz ../dist/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate package metadata
+        run: |
+          python -m pip install twine
+          python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pypi-verified-dist
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: verify-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/ai-change-verifier/
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi-verified-dist
+          path: dist/
+      - name: Publish using PyPI Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
