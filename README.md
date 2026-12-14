@@ -9,6 +9,29 @@
 
 ACV is an offline, open-source verification tool for AI-assisted and human-authored code changes. It checks committed snapshots against a contract that is controlled by the reviewer rather than the implementing agent. No AI model, API key, or runtime Python dependency is required.
 
+[Download stable release](https://github.com/OYAU27/AI-Change-Verifier/releases/latest) · [Quickstart](docs/QUICKSTART.md) · [CI integration](docs/CI.md) · [Give feedback](https://github.com/OYAU27/AI-Change-Verifier/issues/16)
+
+## Why this matters for open-source maintainers
+
+AI-assisted development can accelerate implementation, but maintainers remain responsible for reviewing pull requests, preserving regression tests, checking scope and deciding whether changes are ready to release. An agent's completion message or its own passing tests alone cannot establish that the original review requirements were met.
+
+ACV provides an independent, deterministic review gate: approve the contract before delegating implementation, compare immutable Git snapshots afterward, and require separately trusted evidence for behavioral requirements. Its purpose is to make AI-assisted contributions easier to review and audit without trusting the implementing agent to certify its own work. It works locally with [Codex and other coding agents](docs/CODEX.md), without an AI subscription or API key.
+
+The project is intended for maintainers of software libraries, CI workflows and repositories accepting AI-assisted contributions. It complements existing tests, human review and security tools rather than replacing them.
+
+## Engineering evidence and maintenance
+
+| Verification | Recorded result |
+| --- | --- |
+| Published stable version | [v1.0.0](https://github.com/OYAU27/AI-Change-Verifier/releases/tag/v1.0.0) |
+| v1.0.2 candidate regression matrix | [7/7 jobs passed](https://github.com/OYAU27/AI-Change-Verifier/actions/runs/49369429821), including Linux, Windows and macOS |
+| v1.0.2 candidate quality | [100 tests passed, 95% combined line/branch coverage, strict typing of 19 source files](https://github.com/OYAU27/AI-Change-Verifier/actions/runs/49369429664) |
+| Dedicated integration checks | [Package](https://github.com/OYAU27/AI-Change-Verifier/actions/runs/49369429632), [Docker](https://github.com/OYAU27/AI-Change-Verifier/actions/runs/49369429654), [desktop](https://github.com/OYAU27/AI-Change-Verifier/actions/runs/49369429711), [Ed25519](https://github.com/OYAU27/AI-Change-Verifier/actions/runs/49369429692) |
+
+These are maintainer engineering results for [the exact tested v1.0.2 commit](https://github.com/OYAU27/AI-Change-Verifier/commit/00631583a8af9f5c6284b1a16406e56c5fa747e8), not independent adoption figures. The [release workflow](https://github.com/OYAU27/AI-Change-Verifier/actions/runs/49369430104) must pass separately before that version is published. See [published releases](https://github.com/OYAU27/AI-Change-Verifier/releases) for current availability.
+
+Maintenance priorities are reliability, security fixes, compatible interfaces, reproducible defect reports, reviewable release artifacts and real user feedback. See [pull request history](https://github.com/OYAU27/AI-Change-Verifier/pulls?q=is%3Apr+is%3Aclosed), [maintenance policy](docs/MAINTENANCE.md) and [release criteria](docs/RELEASE.md). Independent [usability feedback](https://github.com/OYAU27/AI-Change-Verifier/issues/16) and [security review](https://github.com/OYAU27/AI-Change-Verifier/issues/15) are welcome. External adoption and independent security assurance have not yet been established.
+
 ## Try it without risking a repository
 
 After installing, run `acv demo --output-dir acv-demo` and open `acv-demo/fail.html` in your browser. ACV creates an isolated temporary synthetic Git repository, checks three real committed snapshots or evidence states, and exports self-contained reports. It does not change your own Git repository or execute candidate code.
