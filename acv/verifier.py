@@ -2,6 +2,7 @@
 import fnmatch
 import hashlib
 import re
+from os import PathLike
 
 from .contract import load, validate_path
 from .git import Repository, VerificationError
@@ -32,8 +33,10 @@ def leaf_changes(before, after):
     return sorted(p for p in old.keys() | new.keys() if old.get(p) != new.get(p))
 
 
-def verify(root, base_ref, head_ref, contract_path=".acv.json", *,
-           evidence_path=None, evidence_sha256=None):
+def verify(root: str | PathLike[str], base_ref: str, head_ref: str,
+           contract_path: str = ".acv.json", *,
+           evidence_path: str | PathLike[str] | None = None,
+           evidence_sha256: str | None = None) -> dict[str, object]:
     repo = Repository(root)
     validate_path(contract_path)
     base, head = repo.resolve(base_ref), repo.resolve(head_ref)

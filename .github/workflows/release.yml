@@ -44,6 +44,10 @@ jobs:
         with:
           name: acv-distributions
           path: release-assets
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: acv-quality
+          path: release-assets
       - name: Verify expected distribution names and compute checksums
         shell: bash
         run: |
@@ -59,7 +63,7 @@ jobs:
           test -f demo-reports/fail.html
           test -f demo-reports/unverified.html
           python3 -m zipfile -c demo-reports.zip demo-reports
-          sha256sum ai_change_verifier-1.0.2-py3-none-any.whl ai_change_verifier-1.0.2.tar.gz evaluation.json benchmark.json demo-reports.zip > SHA256SUMS
+          sha256sum ai_change_verifier-1.0.2-py3-none-any.whl ai_change_verifier-1.0.2.tar.gz evaluation.json benchmark.json demo-reports.zip coverage.json real-benchmark.json > SHA256SUMS
       - name: Attest release distribution provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
@@ -84,4 +88,4 @@ jobs:
           fi
           # Create a ref at the verified commit; a racing duplicate fails closed.
           gh api --method POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/v1.0.2 -f sha="$TARGET_SHA" >/dev/null
-          gh release create v1.0.2 --verify-tag --title "AI Change Verifier v1.0.2" --notes "Quality release with adversarial regression tests, static checks, pinned source-tree benchmark and distribution provenance. All release-gate jobs passed for commit $TARGET_SHA. Includes wheel, source distribution, synthetic evaluation, benchmark, demo reports and checksums. See SECURITY.md for trust boundaries. Not independently security-audited; no verified external adoption is claimed." release-assets/ai_change_verifier-1.0.2-py3-none-any.whl release-assets/ai_change_verifier-1.0.2.tar.gz release-assets/evaluation.json release-assets/benchmark.json release-assets/demo-reports.zip release-assets/SHA256SUMS
+          gh release create v1.0.2 --verify-tag --title "AI Change Verifier v1.0.2" --notes "Quality release with adversarial regression tests, static checks, pinned source-tree benchmark and distribution provenance. All release-gate jobs passed for commit $TARGET_SHA. Includes wheel, source distribution, synthetic evaluation, benchmark, demo reports and checksums. See SECURITY.md for trust boundaries. Not independently security-audited; no verified external adoption is claimed." release-assets/ai_change_verifier-1.0.2-py3-none-any.whl release-assets/ai_change_verifier-1.0.2.tar.gz release-assets/evaluation.json release-assets/benchmark.json release-assets/demo-reports.zip release-assets/coverage.json release-assets/real-benchmark.json release-assets/SHA256SUMS
