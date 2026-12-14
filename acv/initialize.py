@@ -8,7 +8,7 @@ from .contract import load, validate_path
 from .git import VerificationError
 
 
-def initialize(argv):
+def initialize(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="acv init", description=__doc__)
     parser.add_argument("--output", default=".acv.json")
     parser.add_argument("--require", action="append", required=True, metavar="PATH",
@@ -20,7 +20,7 @@ def initialize(argv):
         paths = [validate_path(path) for path in args.require]
         if len(set(paths)) != len(paths):
             raise VerificationError("duplicate required paths")
-        contract = {"version": 1, "protect": args.protect,
+        contract: dict[str, object] = {"version": 1, "protect": args.protect,
                     "requirements": [{"id": f"file-{index}", "kind": "exists", "path": path}
                                      for index, path in enumerate(paths, 1)]}
         if args.allow is not None:

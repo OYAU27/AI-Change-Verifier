@@ -1,5 +1,7 @@
 """Strict parsing for the baseline-owned change contract."""
 import json
+from typing import cast, NoReturn
+from .models import Contract
 from pathlib import PurePosixPath
 
 from .git import VerificationError
@@ -9,7 +11,7 @@ MAX_PATTERN_LENGTH = 512
 MAX_REQUIREMENTS = 1000
 
 
-def validate_path(value):
+def validate_path(value: object) -> str:
     if not isinstance(value, str) or not value or "\\" in value or "\x00" in value:
         raise VerificationError("invalid repository-relative path")
     if any(ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in value):
@@ -21,7 +23,7 @@ def validate_path(value):
     return value
 
 
-def unique_object(pairs):
+def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result = {}
     for key, value in pairs:
         if key in result:
@@ -30,11 +32,11 @@ def unique_object(pairs):
     return result
 
 
-def reject_constant(value):
+def reject_constant(value: str) -> NoReturn:
     raise VerificationError(f"invalid JSON constant: {value}")
 
 
-def load(raw):
+def load(raw: bytes) -> Contract:
     try:
         contract = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
                               parse_constant=reject_constant)
@@ -79,4 +81,4 @@ def load(raw):
                 raise VerificationError("contains text must be valid UTF-8") from exc
         if set(rule) - fields or ("description" in rule and not isinstance(rule["description"], str)):
             raise VerificationError("invalid requirement fields")
-    return contract
+    return cast(Contract, contract)

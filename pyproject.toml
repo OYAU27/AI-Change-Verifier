@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-change-verifier"
-version = "1.0.1"
+version = "1.0.2"
 description = "Offline baseline-bound Git change verification"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -29,7 +29,7 @@ acv = "acv.cli:main"
 include = ["acv*"]
 
 [tool.setuptools.package-data]
-acv = ["schemas/*.json"]
+acv = ["schemas/*.json", "py.typed"]
 
 [project.optional-dependencies]
 test = ["jsonschema>=4.18,<5"]

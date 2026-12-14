@@ -2,6 +2,8 @@
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass
 import os
+from collections.abc import Iterable, Sequence
+from .models import PathValue
 from pathlib import Path
 import subprocess
 
@@ -22,22 +24,22 @@ class Entry:
     oid: str
 
     @property
-    def regular(self):
+    def regular(self) -> bool:
         return self.mode in ("100644", "100755") and self.kind == "blob"
 
 
 class Repository:
-    def __init__(self, root):
+    def __init__(self, root: PathValue) -> None:
         self.root = Path(root).resolve()
         # Discard inherited Git overrides, including alternate object stores.
         self.env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
         self.env.update(GIT_OPTIONAL_LOCKS="0", GIT_NO_REPLACE_OBJECTS="1",
                         GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1",
                         GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
-        self.cache = {}
+        self.cache: dict[str, bytes] = {}
         self.cache_bytes = 0
 
-    def run(self, *args, allowed=(0,), input_data=None):
+    def run(self, *args: str, allowed: Sequence[int] = (0,), input_data: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
         try:
             proc = subprocess.run(
                 ["git", "-C", str(self.root), "-c", "core.fsmonitor=false", *args],
@@ -50,16 +52,16 @@ class Repository:
                                     or f"Git exited {proc.returncode}")
         return proc
 
-    def resolve(self, ref):
+    def resolve(self, ref: str) -> str:
         return self.run("rev-parse", "--verify", "--end-of-options",
                         ref + "^{commit}").stdout.decode("ascii").strip()
 
-    def ensure_ancestor(self, base, head):
+    def ensure_ancestor(self, base: str, head: str) -> None:
         result = self.run("merge-base", "--is-ancestor", base, head, allowed=(0, 1))
         if result.returncode == 1:
             raise VerificationError("base must be an ancestor of head")
 
-    def tree_bytes(self, commit):
+    def tree_bytes(self, commit: str) -> bytes:
         """Bound the tree stream before allocation; Git is a trusted local executable."""
         try:
             with subprocess.Popen(
@@ -70,6 +72,8 @@ class Repository:
             ) as proc:
                 with ThreadPoolExecutor(max_workers=1) as reader:
                     try:
+                        if proc.stdout is None:
+                            raise VerificationError("Git tree stdout pipe unavailable")
                         raw = reader.submit(proc.stdout.read, MAX_TREE_BYTES + 1).result(timeout=30)
                         if len(raw) > MAX_TREE_BYTES:
                             raise VerificationError("Git tree exceeds byte limit")
@@ -83,7 +87,7 @@ class Repository:
         except (OSError, FutureTimeout, subprocess.TimeoutExpired) as exc:
             raise VerificationError("Git tree enumeration failed or timed out") from exc
 
-    def tree(self, commit):
+    def tree(self, commit: str) -> dict[str, Entry]:
         entries = {}
         raw = self.tree_bytes(commit)
         if raw and not raw.endswith(b"\0"):
@@ -106,7 +110,7 @@ class Repository:
             raise VerificationError("malformed Git tree entry") from exc
         return entries
 
-    def prefetch(self, entries):
+    def prefetch(self, entries: Iterable[Entry | None]) -> None:
         """Read unique regular blobs with two Git calls and bounded total bytes."""
         oids = sorted({e.oid for e in entries if e and e.regular and e.oid not in self.cache})
         if not oids:
@@ -146,7 +150,7 @@ class Repository:
         self.cache.update(pending)
         self.cache_bytes += total
 
-    def read(self, entry):
+    def read(self, entry: Entry | None) -> bytes | None:
         if entry is None or not entry.regular:
             return None
         self.prefetch([entry])

@@ -13,7 +13,7 @@ from .observer import main as observe_main
 from .schema_cli import main as schema_main
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "demo":
         from .demo import main as demo_main

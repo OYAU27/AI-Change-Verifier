@@ -4,26 +4,27 @@ import hashlib
 import re
 
 from .contract import load, validate_path
-from .git import Repository, VerificationError
+from .git import Entry, Repository, VerificationError
+from .models import Finding, Observation, PathValue, Report, Requirement, Verdict
 from .evidence import bind_evidence
 
 
-def digest(data):
+def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def compile_patterns(patterns):
+def compile_patterns(patterns: list[str]) -> tuple[re.Pattern[str], ...]:
     return tuple(re.compile(fnmatch.translate(pattern)) for pattern in patterns)
 
 
-def matches(name, patterns):
+def matches(name: str, patterns: tuple[re.Pattern[str], ...]) -> bool:
     return any(pattern.match(name) for pattern in patterns)
 
 
-def leaf_changes(before, after):
+def leaf_changes(before: dict[str, Entry], after: dict[str, Entry]) -> list[str]:
     # Nonempty directory IDs change with their children. Empty tree objects
     # are leaves too: omitting them hides legitimate committed tree changes.
-    def leaves(entries):
+    def leaves(entries: dict[str, Entry]) -> dict[str, Entry]:
         parents = {path.rpartition("/")[0] for path in entries}
         return {path: entry for path, entry in entries.items()
                 if entry.kind != "tree" or path not in parents}
@@ -32,8 +33,10 @@ def leaf_changes(before, after):
     return sorted(p for p in old.keys() | new.keys() if old.get(p) != new.get(p))
 
 
-def verify(root, base_ref, head_ref, contract_path=".acv.json", *,
-           evidence_path=None, evidence_sha256=None):
+def verify(root: PathValue, base_ref: str, head_ref: str,
+           contract_path: str = ".acv.json", *,
+           evidence_path: PathValue | None = None,
+           evidence_sha256: str | None = None) -> Report:
     repo = Repository(root)
     validate_path(contract_path)
     base, head = repo.resolve(base_ref), repo.resolve(head_ref)
@@ -43,36 +46,39 @@ def verify(root, base_ref, head_ref, contract_path=".acv.json", *,
     if raw is None:
         raise VerificationError("baseline contract missing or not a regular file")
     contract = load(raw)
+    contract_digest = digest(raw)
     if (evidence_path is None) != (evidence_sha256 is None):
         raise VerificationError("evidence path and trusted digest must be supplied together")
-    records, evidence_digest = {}, None
-    if evidence_path is not None:
+    records: dict[str, Observation] = {}
+    evidence_digest: str | None = None
+    if evidence_path is not None and evidence_sha256 is not None:
         records, evidence_digest = bind_evidence(
-            evidence_path, evidence_sha256, base, head, digest(raw), contract["requirements"]
+            evidence_path, evidence_sha256, base, head, contract_digest, contract["requirements"]
         )
     repo.prefetch(after.get(rule['path']) for rule in contract['requirements'] if rule['kind'] == 'contains')
     protected = compile_patterns(contract.get('protect', []))
     allowed = compile_patterns(contract.get('allow', []))
     changed = leaf_changes(before, after)
     changed_set = set(changed)
-    findings = []
+    findings: list[Finding] = []
     for name in changed:
         if name == contract_path or matches(name, protected):
             findings.append({"code": "protected-change", "path": name})
         if "allow" in contract and not matches(name, allowed):
             findings.append({"code": "outside-scope", "path": name})
-    outcomes = []
+    outcomes: list[Requirement] = []
     for rule in contract["requirements"]:
         kind = rule["kind"]
-        result = {"id": rule["id"], "kind": kind}
+        status: Verdict
+        evidence: str | dict[str, object]
         if kind == "runtime":
             observation = records.get(rule["id"])
             if observation is None:
-                result.update(status="unverified", evidence="No pinned observation for approved check.")
+                status, evidence = "unverified", "No pinned observation for approved check."
             else:
-                result.update(status="pass" if observation["exit_code"] == 0 else "fail",
-                              evidence={**observation, "bundle_sha256": evidence_digest,
-                                        "trust": "caller-pinned external observation"})
+                status = "pass" if observation["exit_code"] == 0 else "fail"
+                evidence = {**observation, "bundle_sha256": evidence_digest,
+                            "trust": "caller-pinned external observation"}
         else:
             name = rule["path"]
             entry = after.get(name)
@@ -90,14 +96,14 @@ def verify(root, base_ref, head_ref, contract_path=".acv.json", *,
                 ok = data is not None and rule["text"].encode("utf-8") in data
                 if data is not None:
                     evidence["sha256"] = digest(data)
-            result.update(status="pass" if ok else "fail", evidence=evidence)
-        outcomes.append(result)
+            status = "pass" if ok else "fail"
+        outcomes.append({"id": rule["id"], "kind": kind, "status": status, "evidence": evidence})
     statuses = {r["status"] for r in outcomes}
-    verdict = "fail" if findings or "fail" in statuses else (
+    verdict: Verdict = "fail" if findings or "fail" in statuses else (
         "unverified" if "unverified" in statuses else "pass"
     )
     return {"schema_version": 1, "base": base, "head": head,
-            "contract_path": contract_path, "contract_sha256": digest(raw),
+            "contract_path": contract_path, "contract_sha256": contract_digest,
             "verdict": verdict, "changed_paths": changed, "findings": findings,
             "requirements": outcomes,
             "runtime_evidence_sha256": evidence_digest,

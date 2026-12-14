@@ -7,6 +7,8 @@ import hmac
 import json
 import re
 from pathlib import Path
+from typing import cast
+from .models import EvidenceBundle, Observation, PathValue, Rule
 
 from .contract import reject_constant, unique_object
 from .git import VerificationError
@@ -16,7 +18,7 @@ HEX_DIGEST = re.compile(r"[0-9a-f]{64}")
 OBJECT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 
 
-def read_evidence(path, expected_sha256):
+def read_evidence(path: PathValue, expected_sha256: str) -> tuple[EvidenceBundle, dict[str, Observation], str]:
     if not isinstance(expected_sha256, str) or not HEX_DIGEST.fullmatch(expected_sha256):
         raise VerificationError("evidence digest must be a lowercase SHA-256")
     with Path(path).open("rb") as stream:
@@ -40,7 +42,7 @@ def read_evidence(path, expected_sha256):
             raise VerificationError(f"invalid runtime evidence {key}")
     if not isinstance(data["checks"], list):
         raise VerificationError("runtime checks must be an array")
-    records = {}
+    records: dict[str, Observation] = {}
     for item in data["checks"]:
         if not isinstance(item, dict) or set(item) != {"id", "check", "exit_code", "log_sha256"}:
             raise VerificationError("invalid runtime check record")
@@ -48,11 +50,12 @@ def read_evidence(path, expected_sha256):
             raise VerificationError("invalid runtime check identifier")
         if item["id"] in records or type(item["exit_code"]) is not int or not HEX_DIGEST.fullmatch(item["log_sha256"]):
             raise VerificationError("duplicate or malformed runtime check record")
-        records[item["id"]] = item
-    return data, records, actual
+        records[item["id"]] = cast(Observation, item)
+    return cast(EvidenceBundle, data), records, actual
 
 
-def bind_evidence(path, expected_sha256, base, head, contract_sha256, requirements):
+def bind_evidence(path: PathValue, expected_sha256: str, base: str, head: str,
+                  contract_sha256: str, requirements: list[Rule]) -> tuple[dict[str, Observation], str]:
     data, records, actual = read_evidence(path, expected_sha256)
     if (data["base"], data["head"], data["contract_sha256"]) != (base, head, contract_sha256):
         raise VerificationError("runtime evidence does not bind to this verification")

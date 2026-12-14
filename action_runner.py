@@ -1,5 +1,6 @@
 """Trusted composite-action entry point; never import candidate modules."""
 import json
+from collections.abc import Mapping
 import os
 from pathlib import Path
 import re
@@ -16,7 +17,7 @@ OBJECT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 EXIT_CODES = {"pass": 0, "fail": 1, "unverified": 2}
 
 
-def run(env):
+def run(env: Mapping[str, str]) -> int:
     output = Path(env["GITHUB_OUTPUT"])
     verdict, report_path = "error", ""
     code = 3

@@ -1,6 +1,7 @@
 """Self-contained, accessible HTML report; no active scripts or network assets."""
 from html import escape
 import json
+from .models import Report
 
 OUTCOMES = {
     "pass": ("PASS", "All configured requirements and scope checks passed."),
@@ -9,16 +10,16 @@ OUTCOMES = {
 }
 
 
-def safe(value):
+def safe(value: object) -> str:
     return escape(str(value).encode("utf-8", "backslashreplace").decode("utf-8"), quote=True)
 
 
-def state(value):
+def state(value: str) -> str:
     label, _ = OUTCOMES[value]
     return f'<span class="status {safe(value)}">{label}</span>'
 
 
-def evidence_cell(evidence):
+def evidence_cell(evidence: str | dict[str, object]) -> str:
     if isinstance(evidence, str):
         return safe(evidence)
     detail = evidence.get("path") or evidence.get("check") or "Evidence"
@@ -27,7 +28,7 @@ def evidence_cell(evidence):
             f'<pre>{safe(payload)}</pre></details>')
 
 
-def render(report):
+def render(report: Report) -> str:
     verdict = report["verdict"]
     _, explanation = OUTCOMES[verdict]
     counts = {key: sum(r["status"] == key for r in report["requirements"]) for key in OUTCOMES}
