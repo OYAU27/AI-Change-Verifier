@@ -13,3 +13,23 @@ The default output remains JSON. SARIF 2.1.0 represents failed checks as errors 
 Use a full checkout or fetch the approved baseline before verification. An untrusted candidate must not control the verifier installation, baseline selection, workflow, or evidence source. Do not execute untrusted pull request code with repository secrets or write permissions.
 
 For runtime checks, see [runtime evidence](RUNTIME-EVIDENCE.md).
+
+## Composite GitHub Action
+
+Use the ACV action at an independently reviewed immutable full commit SHA. The caller must provide Python 3.10+ and a trusted Git installation. Check out the target with full history and without persisted credentials. The action only performs committed-snapshot verification; missing runtime evidence fails closed with exit code 2. The action is not a runtime test runner.
+
+Example step (replace all placeholders):
+
+    - id: acv
+      uses: OYAU27/AI-Change-Verifier@REVIEWED_FULL_COMMIT_SHA
+      with:
+        repository: target
+        base: APPROVED_BASELINE_FULL_SHA
+        head: CANDIDATE_FULL_SHA
+    - uses: actions/upload-artifact@v4
+      if: always() && steps.acv.outputs.report != ''
+      with:
+        name: acv-report
+        path: ${{ steps.acv.outputs.report }}
+
+Keep the baseline ID and gate workflow under reviewer control. A candidate-controlled workflow or a local action checked out from a candidate is not an independent gate. Do not execute untrusted candidate code or use privileged pull_request_target workflows. Configure required checks using your own trusted workflow policy. The bundled Action is reusable via GitHub; Marketplace publication is separate.

@@ -1,0 +1,39 @@
+name: AI Change Verifier
+description: Verify committed Git changes against an independently approved baseline contract.
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  repository:
+    description: Path to a trusted local Git repository with complete commit history.
+    required: false
+    default: '.'
+  base:
+    description: Full, independently approved baseline commit ID.
+    required: true
+  head:
+    description: Full candidate commit ID.
+    required: true
+  contract:
+    description: Repository-relative baseline contract path.
+    required: false
+    default: '.acv.json'
+outputs:
+  verdict:
+    description: pass, fail, unverified, or error.
+    value: ${{ steps.verify.outputs.verdict }}
+  report:
+    description: Absolute path to the JSON report, when produced.
+    value: ${{ steps.verify.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - id: verify
+      shell: bash
+      env:
+        ACV_ACTION_ROOT: ${{ github.action_path }}
+        ACV_REPOSITORY: ${{ inputs.repository }}
+        ACV_BASE: ${{ inputs.base }}
+        ACV_HEAD: ${{ inputs.head }}
+        ACV_CONTRACT: ${{ inputs.contract }}
+      run: python -I "$ACV_ACTION_ROOT/action_runner.py"

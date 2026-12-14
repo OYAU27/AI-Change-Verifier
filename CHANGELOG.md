@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.0.0
+- Reusable read-only composite GitHub Action with actual pass/fail smoke tests and coding-agent workflow guidance.
 - First supported release line: baseline-bound Git verification, structured reports, optional runtime evidence collection and detached signatures.
 - Native Tk desktop verification, restricted Linux container adapter and packaged versioned schemas.
 - Automated release gate requires all platform, container, desktop, signature and installed-package checks to pass.

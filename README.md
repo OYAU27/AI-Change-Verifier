@@ -81,6 +81,8 @@ Exit codes: **0** all configured checks pass; **1** failed check; **2** unverifi
 | --- | --- |
 | Desktop | `acv desktop` (requires Tk and a graphical display) |
 | Portable visual report | `--format html --output report.html` |
+| GitHub Action | SHA-pinned composite Action; [integration guide](docs/CI.md) |
+| Coding agents | [Codex and other agents](docs/CODEX.md) |
 | CI / SARIF | `--format sarif`; [CI guide](docs/CI.md) |
 | JSON Schemas | `acv schema contract`, `acv schema evidence`, `acv schema report` |
 | Runtime observations | [Observer guide](docs/RUNTIME-EVIDENCE.md) |
