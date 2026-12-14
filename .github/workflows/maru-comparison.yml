@@ -1,0 +1,62 @@
+name: MaruCheck fixture comparison
+on:
+  pull_request:
+    paths:
+      - examples/compare_marucheck.py
+      - .github/workflows/maru-comparison.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Obtain exact public peer revision
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/maru-context/peer"
+          git init --template= "$RUNNER_TEMP/maru-context/peer"
+          git -C "$RUNNER_TEMP/maru-context/peer" fetch --depth=1 --no-tags https://github.com/Kidus-M/MaruCheck.git 06f0522fd733395ece621dc4377049bde38c634c
+          git -C "$RUNNER_TEMP/maru-context/peer" -c core.hooksPath=/dev/null checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/maru-context/peer" rev-parse HEAD)" = 06f0522fd733395ece621dc4377049bde38c634c
+          rm -rf "$RUNNER_TEMP/maru-context/peer/.git"
+          cp -r acv "$RUNNER_TEMP/maru-context/acv"
+          cp examples/compare_marucheck.py "$RUNNER_TEMP/maru-context/"
+      - name: Build disposable experiment image
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/maru-context"
+          cat > Dockerfile <<'EOF'
+          FROM node:24-bookworm
+          RUN apt-get update && apt-get install -y --no-install-recommends python3 git && rm -rf /var/lib/apt/lists/*
+          WORKDIR /peer
+          COPY peer /peer
+          RUN npm ci --ignore-scripts --no-audit --no-fund
+          RUN --network=none npm run build
+          WORKDIR /fixture-deps
+          COPY peer/examples/quota-app/package.json /fixture-deps/package.json
+          RUN npm install --ignore-scripts --no-audit --no-fund
+          COPY acv /acv-src/acv
+          COPY compare_marucheck.py /acv-src/compare_marucheck.py
+          ENV PYTHONPATH=/acv-src PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+          EOF
+          DOCKER_BUILDKIT=1 docker build -t acv-maru-experiment .
+      - name: Execute both tools without network or credentials
+        env:
+          ACV_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --user 65534:65534 --memory 1024m --pids-limit 128 --cpus 2 \
+            --tmpfs /tmp:rw,nosuid,nodev,size=512m --workdir /tmp \
+            -e "ACV_COMMIT=$ACV_COMMIT" acv-maru-experiment python3 /acv-src/compare_marucheck.py > maru-comparison.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: maru-comparison
+          path: maru-comparison.json
+          if-no-files-found: error
